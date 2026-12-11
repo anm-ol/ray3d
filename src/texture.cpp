@@ -16,29 +16,38 @@ Texture<T>::~Texture(){
     clear();
 }
 
+template <typename T>
+constexpr int Texture<T>::channelCount()
+{
+    if constexpr (std::is_same_v<T, float>)
+        return 1;
+    else if constexpr (std::is_same_v<T, glm::vec3>)
+        return 3;
+    else    
+        static_assert(std::is_same_v<T, void>, "Unsupported texture type");
+}
+
 template<typename T>
 bool Texture<T>::load(const char* file) {
     int width = 0, height = 0, channels = 0;
 
-    constexpr int desiredChannels =
-        std::is_same_v<T, glm::vec3> ? 3 :
-        std::is_same_v<T, float> ? 1 : 0;
+        // set number of channels based on texture type
+        constexpr int desiredChannels = channelCount();
 
-    static_assert(
-        std::is_same_v<T, glm::vec3> || std::is_same_v<T, float>,
-        "Unsupported texture type"
-    );
+        float* loaded = stbi_loadf(file, &width, &height, &channels, desiredChannels);
+      
+        if (loaded == nullptr)
+        {
+            std::cout << "Failed to load texture: " << file << std::endl;
+            return false;
+        }
 
-    float* loaded = stbi_loadf(file, &width, &height, &channels, desiredChannels);
-    if (loaded == nullptr)
-        return false;
-
-    clear();
-    data = loaded;
-    w = width;
-    h = height;
-    c = desiredChannels;
-    return true;
+        clear();
+        data = loaded;
+        w = width;
+        h = height;
+        c = desiredChannels;
+        return true;
 }
 
 template<typename T>
@@ -51,15 +60,18 @@ void Texture<T>::clear() {
 //sample function
 template<typename T>    
 T Texture<T>::sample(float u , float v, bool repeatU) const {
-    if (!data || w <= 0 || h <= 0 || c <= 0)
-    {
+
+    if (!data || w <= 0 || h <= 0)
         return T{};
-    }
+    if (!std::isfinite(u) || !std::isfinite(v))
+        return T{};
 
     u = repeatU ? u - std::floor(u) : std::clamp(u, 0.0f, 1.0f); // panorama wraps horizontally //horizontal image coordinate
     v = std::clamp(v, 0.0f, 1.0f); //vertical image coordinate 
 
     //Horizontal coordinates wrap: u = 1.2 becomes 0.2, and u = -0.2 becomes 0.8.
+
+    v = 1.0f - v;
 
     float x = u * (repeatU ? w : w - 1); 
     float y = v * (h - 1);
@@ -71,11 +83,14 @@ T Texture<T>::sample(float u , float v, bool repeatU) const {
     T topColor = glm::mix(pixel(left, top), pixel(right, top), x - left);
     T bottomColor = glm::mix(pixel(left, bottom), pixel(right, bottom), x - left);
     return glm::mix(topColor, bottomColor, y - top);
-
 }
 
 template<typename T>
 T Texture<T>::pixel(int column, int row) const {
+
+    if (!data || column < 0 || column >= w ||row < 0 || row >= h)
+        return T{};
+
     int index = (row * w + column) * c;
 
     if constexpr (std::is_same_v<T, glm::vec3>)
@@ -88,10 +103,7 @@ T Texture<T>::pixel(int column, int row) const {
     }
     else
     {
-        static_assert(
-            std::is_same_v<T, float> || std::is_same_v<T, glm::vec3>,
-            "Unsupported texture type"
-        );
+        static_assert(std::is_same_v<T, float> || std::is_same_v<T, glm::vec3>, "Unsupported texture type");
     }
 }
 

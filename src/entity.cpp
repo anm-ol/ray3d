@@ -60,7 +60,7 @@ Triangle::Triangle(glm::vec3 vertices[3], glm::vec3 normals[3], glm::vec2 uvs[3]
 {
     std::copy(vertices, vertices+3, this->vertices);
     std::copy(normals, normals+3, this->normals);
-    std::copy(uvs, uvs+2, this->uvs);
+    std::copy(uvs, uvs+3, this->uvs);
 
     edge1 = vertices[1] - vertices[0];
     edge2 = vertices[2] - vertices[0];
@@ -117,13 +117,10 @@ bool Triangle::ray_hit(ray& r, hitInfo& hit)
         hit.hitNormal = faceNormal;
     }
 
+    // use vertex uv coords for computing hitpoint uv
     if (hasUVCoords)
     {
         hit.uv = (1-u-v)*uvs[0] + u*uvs[1] + v*uvs[2];
-    }
-    else 
-    {
-        hit.uv = glm::vec2(0.0f);
     }
 
     return true;

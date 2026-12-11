@@ -5,7 +5,7 @@
 #include <glm/gtc/random.hpp>
 
 #include "texture.h"
-
+#include <iostream>
 template<typename T>
 struct MaterialAttribute {
     T value{1};
@@ -37,6 +37,7 @@ struct Material
         auto specularDir = glm::reflect(hit.r_in.dir, hit.hitNormal);
 
         float r = roughness.evaluate(hit.uv);
+        // std::cout << roughness.texture->w << ", " << roughness.texture-> h << ", " <<roughness.texture->c << std::endl;
 
         auto outDir = glm::mix(specularDir, diffuseDir, r); 
         hit.r_out = ray(orig, outDir);  

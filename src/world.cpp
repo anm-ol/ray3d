@@ -31,7 +31,7 @@ World::World()
    
     mat = Material();
     mat.albedo.texture = std::make_shared<Texture<glm::vec3>>("models/baseball_01.png");
-    mat.roughness.value = 0.2f;
+    mat.roughness.texture = std::make_shared<Texture<float>>("models/baseball_01_rough_2k.png");
     materials.push_back(mat); 
 
     // Spheres
@@ -51,9 +51,9 @@ World::World()
     s3->materialID = 3;
     entities.push_back(s3);
 
-    glm::vec3 pos(0.0f, -1.0f, 1.0f);
+    glm::vec3 pos(0.0f, 2.0f, 1.0f);
     glm::vec3 rot(0.0f, 0.0f, 0.0f);
-    glm::vec3 scale(1.0f);
+    glm::vec3 scale(3.0f);
     Transform trans(pos, rot, scale);
 
     auto mesh2 = std::make_shared<Mesh>("models/baseball_01_2k.obj", trans);

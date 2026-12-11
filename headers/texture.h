@@ -19,4 +19,5 @@ struct Texture {
 
 private:
     T pixel(int column, int row) const;
+    static constexpr int channelCount();
 };
