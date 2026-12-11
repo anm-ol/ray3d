@@ -1,6 +1,7 @@
 build/
 builds/
 build-release/
+build-debug/
 assets/
 .vscode
 models/

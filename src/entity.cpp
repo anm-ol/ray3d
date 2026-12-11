@@ -6,6 +6,8 @@
 #define TINYOBJLOADER_IMPLEMENTATION
 #include "tiny_obj_loader.h"
 
+
+
 Sphere::Sphere(glm::vec3 c, float r): radius(r)
 {
     center = c;
@@ -32,7 +34,13 @@ bool Sphere::ray_hit(ray& r, hitInfo& hit)
         hit.closest_t = t;
 
         hit.hitPoint = r.at(t);
-        hit.hitNormal = (hit.hitPoint - center)/radius; 
+        glm::vec3 n = (hit.hitPoint - center)/radius; 
+        hit.hitNormal = n;
+
+        float u = 0.5f + atan2(n.z, n.x) / (2.0f * glm::pi<float>());
+        float v = acos(glm::clamp(n.y, -1.0f, 1.0f)) / glm::pi<float>();
+        hit.uv = glm::vec2(u, v);
+
         return true;
     }
     return false;
@@ -40,7 +48,7 @@ bool Sphere::ray_hit(ray& r, hitInfo& hit)
 
 using namespace glm;
 
-Triangle::Triangle(glm::vec3 v0, glm::vec3 v1, glm::vec3 v2): v0(v0), v1(v1), v2(v2) 
+Triangle::Triangle(glm::vec3 v0, glm::vec3 v1, glm::vec3 v2): vertices{v0, v1, v2} 
 {
     edge1 = v1 - v0;
     edge2 = v2 - v0;
@@ -48,13 +56,17 @@ Triangle::Triangle(glm::vec3 v0, glm::vec3 v1, glm::vec3 v2): v0(v0), v1(v1), v2
     hasVertexNormal = false;
 }
 
-Triangle::Triangle(glm::vec3 v0, glm::vec3 v1, glm::vec3 v2, glm::vec3 vn0, glm::vec3 vn1, glm::vec3 vn2):
-    v0(v0), v1(v1), v2(v2), vn0(vn0), vn1(vn1), vn2(vn2)
+Triangle::Triangle(glm::vec3 vertices[3], glm::vec3 normals[3], glm::vec2 uvs[3], bool hasNormal, bool hasUV)
 {
-    edge1 = v1 - v0;
-    edge2 = v2 - v0;
+    std::copy(vertices, vertices+3, this->vertices);
+    std::copy(normals, normals+3, this->normals);
+    std::copy(uvs, uvs+2, this->uvs);
+
+    edge1 = vertices[1] - vertices[0];
+    edge2 = vertices[2] - vertices[0];
     faceNormal = glm::normalize(glm::cross(edge1, edge2));
-    hasVertexNormal = true;
+    hasVertexNormal = hasNormal;
+    hasUVCoords = hasUV;
 }
 
 bool Triangle::ray_hit(ray& r, hitInfo& hit)
@@ -70,7 +82,7 @@ bool Triangle::ray_hit(ray& r, hitInfo& hit)
  
     float f = 1.0f / det;
 
-    glm::vec3 s = r.orig - v0;
+    glm::vec3 s = r.orig - vertices[0];
     float u = f * glm::dot(s, h);
 
     // Ray passes outside edge2's bounds
@@ -97,11 +109,22 @@ bool Triangle::ray_hit(ray& r, hitInfo& hit)
     hit.hitPoint = r.at(t);
     if(hasVertexNormal) // add option for switching back to flat shading
     {
-        auto normal = (1-u-v)*vn0 + u*vn1 + v*vn2;
+        auto normal = (1-u-v)*normals[0] + u*normals[1] + v*normals[2];
         hit.hitNormal = normal;
     }
     else
+    {
         hit.hitNormal = faceNormal;
+    }
+
+    if (hasUVCoords)
+    {
+        hit.uv = (1-u-v)*uvs[0] + u*uvs[1] + v*uvs[2];
+    }
+    else 
+    {
+        hit.uv = glm::vec2(0.0f);
+    }
 
     return true;
 }
@@ -155,25 +178,55 @@ Mesh::Mesh(const std::string& mesh_file, Transform transform) : transform(transf
             );
         };
 
+        auto getUV = [&](size_t index) {
+            int vt = indices[index].texcoord_index;
+
+            return glm::vec2(
+                attrib.texcoords[2 * vt],
+                attrib.texcoords[2 * vt + 1]
+            );
+        };
+
         for (size_t i = 0; i+2 < indices.size(); i += 3) 
         {   
-            if(indices[i].normal_index >= 0) // check if vertex normasl are available 
+            glm::vec3 vertices[3];
+            glm::vec3 normals[3]{};
+            glm::vec2 uvs[3]{};
+
+            bool hasNormals = true;
+            bool hasUV = true;
+
+            for (int j = 0; j < 3; j++)
+            {
+                vertices[j] = getVertex(i + j);
+
+                if (indices[i + j].normal_index >= 0) // check if vertex normals are available
+                    normals[j] = getNormal(i + j);
+                else
+                    hasNormals = false;
+
+                if (indices[i + j].texcoord_index >= 0) // check if uv coords are available
+                    uvs[j] = getUV(i + j);
+                else
+                    hasUV = false;
+            }
+
+            if (hasNormals && hasUV)
             {
                 triangles.emplace_back(
-                    getVertex(i),
-                    getVertex(i+1),
-                    getVertex(i+2),
-                    getNormal(i),
-                    getNormal(i+1),
-                    getNormal(i+2)
+                    vertices,
+                    normals,
+                    uvs,
+                    hasNormals,
+                    hasUV
                 );
             }
             else
             {
                 triangles.emplace_back(
-                    getVertex(i),
-                    getVertex(i+1),
-                    getVertex(i+2)
+                    vertices[0],
+                    vertices[1],
+                    vertices[2]
                 );
             }
         }

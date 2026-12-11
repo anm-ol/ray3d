@@ -28,7 +28,10 @@ World::World()
     materials.push_back(mat); 
     mat = Material(glm::vec3(1.0f), 1.0f);
     materials.push_back(mat); 
-    mat = Material(glm::vec3(0.955f, 0.48f, 0.38f), 0.3f, 0.1f);
+   
+    mat = Material();
+    mat.albedo.texture = std::make_shared<Texture<glm::vec3>>("models/baseball_01.png");
+    mat.roughness.value = 0.2f;
     materials.push_back(mat); 
 
     // Spheres
@@ -50,10 +53,10 @@ World::World()
 
     glm::vec3 pos(0.0f, -1.0f, 1.0f);
     glm::vec3 rot(0.0f, 0.0f, 0.0f);
-    glm::vec3 scale(0.1f);
+    glm::vec3 scale(1.0f);
     Transform trans(pos, rot, scale);
 
-    auto mesh2 = std::make_shared<Mesh>("models/dragon.obj", trans);
+    auto mesh2 = std::make_shared<Mesh>("models/baseball_01_2k.obj", trans);
     mesh2->materialID = 5;
     entities.push_back(mesh2);
 
@@ -102,10 +105,14 @@ vec3 World::trace(ray& r, int max_bounces)
         }  
         auto materialID = entities[closestEntity]->materialID;
         auto material = materials[materialID];
+
+        // Evaluate material properties at the intersection UV
+        glm::vec3 albedo = material.albedo.evaluate(hit.uv);
+        glm::vec3 emission = material.emission.evaluate(hit.uv);
         material.scatter(hit);
 
-        inLight += material.emission() * hit.rayColor;
-        hit.rayColor *= material.albedo;
+        inLight += emission * hit.rayColor;
+        hit.rayColor *= albedo;
         hit = hitInfo(hit.r_out, hit.rayColor);
     }
     return inLight;
@@ -116,7 +123,7 @@ void World::sampleRays(bool accumulate)
 
     sampleCount++;
 
-    int num_samples = 3;
+    int num_samples = 1;
     int max_bounces = 5;
     for(int heightIndex=0; heightIndex<cam.image_height; heightIndex++)
     {

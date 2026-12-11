@@ -4,6 +4,7 @@
 #include "entity.h"
 #include "camera.h"
 #include "skybox.h"
+#include "texture.h"
 
 class World
 {

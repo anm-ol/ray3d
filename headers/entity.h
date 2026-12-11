@@ -46,15 +46,18 @@ public:
 
 class Triangle : public Entity {
 public:
-    glm::vec3 v0, v1, v2;
+    glm::vec3 vertices[3];
+    glm::vec3 normals[3];
+    glm::vec2 uvs[3];
+
     glm::vec3 edge1, edge2;
     glm::vec3 faceNormal;
 
-    glm::vec3 vn0, vn1, vn2;
     bool hasVertexNormal = false;
+    bool hasUVCoords = false;
 
     Triangle(glm::vec3 v0, glm::vec3 v1, glm::vec3 v2);
-    Triangle(glm::vec3 v0, glm::vec3 v1, glm::vec3 v2, glm::vec3 vn0, glm::vec3 vn1, glm::vec3 vn2);
+    Triangle(glm::vec3 vertices[3], glm::vec3 normals[3], glm::vec2 uvs[3], bool hasNormal, bool hasUVCoords);
     bool ray_hit(ray& ray, hitInfo& hit) override;
 };
 

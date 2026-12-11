@@ -110,23 +110,23 @@ void BVH::splitBVH(BVHNode *rootNode, int depth)
     Triangle *first = rootNode->triangles[0];
 
     rootNode->bbox.min = glm::min(
-        glm::min(first->v0, first->v1), first->v2
+        glm::min(first->vertices[0], first->vertices[1]), first->vertices[2]
     );
 
     rootNode->bbox.max = glm::max(
-        glm::max(first->v0, first->v1), first->v2
+        glm::max(first->vertices[0], first->vertices[1]), first->vertices[2]
     );
 
     for (Triangle *t : rootNode->triangles)
     {
         rootNode->bbox.min = glm::min(
             rootNode->bbox.min,
-            glm::min(glm::min(t->v0, t->v1), t->v2)
+            glm::min(glm::min(t->vertices[0], t->vertices[1]), t->vertices[2])
         );
 
         rootNode->bbox.max = glm::max(
             rootNode->bbox.max,
-            glm::max(glm::max(t->v0, t->v1), t->v2)
+            glm::max(glm::max(t->vertices[0], t->vertices[1]), t->vertices[2])
         );
     }
 
@@ -149,7 +149,7 @@ void BVH::splitBVH(BVHNode *rootNode, int depth)
     // Sort triangles by centroid along the selected axis
     auto centroid = [axis](Triangle *t)
     {
-        return (t->v0[axis] + t->v1[axis] + t->v2[axis]) / 3.0f;
+        return (t->vertices[0][axis] + t->vertices[1][axis] + t->vertices[2][axis]) / 3.0f;
     };
 
     std::sort(
