@@ -14,41 +14,51 @@ World::World()
 
     float ar = 9/16.0f;
     float f = 1.0f;
-    skybox.setTexture(glm::vec3(0.0f));
+    skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr");
     cam = Camera(f, ar, 80, 512);
 
-    num_samples = 1;
-    max_bounces = 5;
-    
     Material mat;
-    mat = Material(glm::vec3(0.6, 0, 0), 0, 0.0f);//0.5f
-    materials.push_back(mat); // creates a copy of mat and stores it at the end of the maaterials array
-    mat = Material(glm::vec3(1.0f), 1, 0.0f);//0.2f);  //glm::vec3(0.2, 0.8, 0), 1, 0.0f);//0.2f);
+    mat = Material(glm::vec3(0.6f, 0.0f, 0.0f), 0, 0.0f);
     materials.push_back(mat);
-    mat = Material(glm::vec3(0.2, 0.2, 0.7), 1, 0.0f);//0.5f);
+    mat = Material(glm::vec3(1.0f), 1, 0.0f);
+    materials.push_back(mat); 
+    mat = Material(glm::vec3(0.8f, 0.8f, 0.7f), 1, 0.01f);
     materials.push_back(mat);
-    mat = Material(glm::vec3(0, 0, 1), 1.0f); // emissive material
-    materials.push_back(mat);
+    mat = Material(glm::vec3(0.2f, 0.2f, 0.7f), 1, 0.5f);
+    materials.push_back(mat); 
+    mat = Material(glm::vec3(1.0f), 1.0f);
+    materials.push_back(mat); 
 
-    std::shared_ptr<Sphere> s0 = std::make_shared<Sphere>(glm::vec3(2, 42, 2), 40.0f);
+    mat = Material();
+    mat.baseColorTexture = std::make_shared<Texture>("models/tool_cart_2k 1/tool_cart.png");
+    mat.roughnessTexture = std::make_shared<Texture>("models/tool_cart_2k 1/tool_cart_rough_2k.png");
+    materials.push_back(mat); 
+
+    // Spheres
+    auto s0 = std::make_shared<Sphere>(glm::vec3(2, 42, 2), 40.0f);
     s0->materialID = 0;
-    entities.push_back(s0);
-    
-    std::shared_ptr<Sphere> s1 = std::make_shared<Sphere>(glm::vec3(0, 1, 2.5), 1.0f);
-    s1->materialID = 1;
+    // entities.push_back(s0);
+
+    auto s1 = std::make_shared<Sphere>(glm::vec3(2, 1, -0.2f), 1.0f);
+    s1->materialID = 5;
     entities.push_back(s1);
 
-    std::shared_ptr<Sphere> s2 = std::make_shared<Sphere>(glm::vec3(2, -40, 2), 40.0f);
+    auto s2 = std::make_shared<Sphere>(glm::vec3(2, -41, 2), 40.0f);
     s2->materialID = 2;
     entities.push_back(s2);
 
-    std::shared_ptr<Sphere> s3 = std::make_shared<Sphere>(glm::vec3(1.5, 1, 1.0), 0.5f);
+    auto s3 = std::make_shared<Sphere>(glm::vec3(-1.5f, 1, -1.0f), 0.5f);
     s3->materialID = 3;
     entities.push_back(s3);
 
-    std::shared_ptr<Mesh> mesh1 = std::make_shared<Mesh>("models/cube.obj", glm::vec3(0.0f, -0.25f, 1.0f), glm::vec3(0.25f, 0.5f, 0.25f));
-    mesh1->materialID = 0;
-    entities.push_back(mesh1);
+    glm::vec3 pos(0.0f, 2.0f, 1.0f);
+    glm::vec3 rot(0.0f, 0.0f, 0.0f);
+    glm::vec3 scale(3.0f);
+    Transform trans(pos, rot, scale);
+
+    auto mesh2 = std::make_shared<Mesh>("models/tool_cart_2k 1/tool_cart_2k.obj", trans);
+    mesh2->materialID = 5;
+    entities.push_back(mesh2);
 
     pixels = vector<glm::vec4>(cam.image_height*cam.image_width, glm::vec4(0.0,0,0,1));
     accumPixels = vector<glm::vec4>(cam.image_height*cam.image_width, glm::vec4(0.0,0,0,1));
@@ -95,10 +105,14 @@ vec3 World::trace(ray& r, int max_bounces)
         }  
         auto materialID = entities[closestEntity]->materialID;
         auto material = materials[materialID];
+
+        // Evaluate material properties at the intersection UV
+        glm::vec3 albedo = material.getBaseColor(hit.uv);
+        glm::vec3 emission = material.getEmission(hit.uv);
         material.scatter(hit);
 
-        inLight += material.emission() * hit.rayColor;
-        hit.rayColor *= material.albedo;
+        inLight += emission * hit.rayColor;
+        hit.rayColor *= albedo;
         hit = hitInfo(hit.r_out, hit.rayColor);
     }
     return inLight;
@@ -108,6 +122,9 @@ void World::sampleRays(bool accumulate)
 {      
 
     sampleCount++;
+
+    int num_samples = 3;
+    int max_bounces = 5;
     for(int heightIndex=0; heightIndex<cam.image_height; heightIndex++)
     {
         for(int widthIndex=0; widthIndex<cam.image_width; widthIndex++)

@@ -21,6 +21,7 @@ struct hitInfo{
     glm::vec3 hitPoint;
     glm::vec3 hitNormal;
     glm::vec3 rayColor;
+    glm::vec2 uv;
 
     float closest_t;
 

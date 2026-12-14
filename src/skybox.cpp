@@ -25,7 +25,7 @@ void Skybox::setTexture(const glm::vec3& color) {
 }
 
 glm::vec3 Skybox::sampleColor(const glm::vec3& direction) const {
-    if (texture.data == nullptr)
+    if (texture.isEmpty())
         return envLight;
 
     glm::vec3 d = glm::normalize(direction);
@@ -34,5 +34,5 @@ glm::vec3 Skybox::sampleColor(const glm::vec3& direction) const {
     u += rotation_angle / (2.0f * PI);
     float v = 0.5f - std::asin(glm::clamp(d.y, -1.0f, 1.0f)) / PI;
 
-    return texture.sample(u, v , true);
+    return glm::vec3(texture.sample(u, v , true));
 }
