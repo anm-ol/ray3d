@@ -13,5 +13,5 @@ public:
 
 private:
     float rotation_angle; // radians
-    Texture<glm::vec3> texture;
+    Texture texture;
 };

@@ -52,8 +52,8 @@ void setCornellBox(World& world)
 {
     world.entities.clear();
     world.materials.clear();
-    world.skybox.setTexture("assets/kloofendal_48d_partly_cloudy_puresky_4k.hdr"); // nothing outside the box emits light
-    world.skybox.setTexture(glm::vec3(.0f));
+    world.skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr"); // nothing outside the box emits light
+
     // Square image and a narrow FOV so the open front of the room fills the frame.
     world.cam = Camera(1.0f, 1.0f, 40.0f, 512);
     world.cam.setPosition(glm::vec3(0.0f, 0.0f, -3.7f));
@@ -70,8 +70,9 @@ void setCornellBox(World& world)
     world.materials.push_back(Material(glm::vec3(0.7f), 0.95f, 0.01f)); // polished metal
     
     auto mat = Material();
-    mat.albedo.texture = std::make_shared<Texture<glm::vec3>>("models/namaqualand_boulder_02.png");
-    mat.roughness.value = 0.2f;
+    mat.baseColorTexture = std::make_shared<Texture>("models/tool_cart_2k 1/tool_cart.png");
+    mat.roughnessTexture = std::make_shared<Texture>("models/tool_cart_2k 1/tool_cart_rough_2k.png");
+    world.materials.push_back(mat);
 
     // Room walls, all facing inward.
     addQuad(world, {-1, -1, 0}, {-1, -1, 2}, { 1, -1, 2}, { 1, -1, 0}, WHITE); // floor,   normal +Y
@@ -90,10 +91,10 @@ void setCornellBox(World& world)
 
     glm::vec3 pos{0.0f, -0.95f, 1.0f};
     glm::vec3 rot{0.0f, 135.0f, 0.0f};
-    glm::vec3 scale{0.05f};
+    glm::vec3 scale{0.7f};
     Transform trans(pos, rot, scale);
 
-    std::shared_ptr<Mesh> mesh1 = std::make_shared<Mesh>("models/namaqualand_boulder_02_2k.obj", trans);
+    std::shared_ptr<Mesh> mesh1 = std::make_shared<Mesh>("models/tool_cart_2k 1/tool_cart_2k.obj", trans);
     mesh1->materialID = 5;
     world.entities.push_back(mesh1);
 }

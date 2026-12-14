@@ -1,23 +1,24 @@
 #pragma once
-#include <glm/glm.hpp>
-    
-template<typename T>
-struct Texture {
-    int w = 0 , h = 0 , c = 0;  
-    float* data = nullptr; 
 
+#include <glm/glm.hpp>
+#include <vector>
+#include <iostream>  
+#include <algorithm>
+
+    
+struct Texture {
     Texture() = default;
     Texture(const char* file);
-    Texture(const Texture&) = delete;
-    Texture& operator=(const Texture&) = delete;
-    ~Texture();
 
+    bool isEmpty() const;
     bool load(const char* file);
     void clear();
 
-    T sample(float u , float v, bool repeatU = false) const ;
+    glm::vec4 sample(float u , float v, bool repeatU = true) const;
 
 private:
-    T pixel(int column, int row) const;
-    static constexpr int channelCount();
+    int w = 0, h = 0, c = 0;
+    std::vector<float> data;
+
+    glm::vec4 pixel(int x, int y) const;
 };

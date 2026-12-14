@@ -14,7 +14,7 @@ World::World()
 
     float ar = 9/16.0f;
     float f = 1.0f;
-    skybox.setTexture(glm::vec3(0.2f, 0.3f, 0.5f));
+    skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr");
     cam = Camera(f, ar, 80, 512);
 
     Material mat;
@@ -22,16 +22,16 @@ World::World()
     materials.push_back(mat);
     mat = Material(glm::vec3(1.0f), 1, 0.0f);
     materials.push_back(mat); 
-    mat = Material(glm::vec3(0.8f, 0.8f, 0.7f), 1, 0.05f);
+    mat = Material(glm::vec3(0.8f, 0.8f, 0.7f), 1, 0.01f);
     materials.push_back(mat);
     mat = Material(glm::vec3(0.2f, 0.2f, 0.7f), 1, 0.5f);
     materials.push_back(mat); 
     mat = Material(glm::vec3(1.0f), 1.0f);
     materials.push_back(mat); 
-   
+
     mat = Material();
-    mat.albedo.texture = std::make_shared<Texture<glm::vec3>>("models/baseball_01.png");
-    mat.roughness.texture = std::make_shared<Texture<float>>("models/baseball_01_rough_2k.png");
+    mat.baseColorTexture = std::make_shared<Texture>("models/tool_cart_2k 1/tool_cart.png");
+    mat.roughnessTexture = std::make_shared<Texture>("models/tool_cart_2k 1/tool_cart_rough_2k.png");
     materials.push_back(mat); 
 
     // Spheres
@@ -56,7 +56,7 @@ World::World()
     glm::vec3 scale(3.0f);
     Transform trans(pos, rot, scale);
 
-    auto mesh2 = std::make_shared<Mesh>("models/baseball_01_2k.obj", trans);
+    auto mesh2 = std::make_shared<Mesh>("models/tool_cart_2k 1/tool_cart_2k.obj", trans);
     mesh2->materialID = 5;
     entities.push_back(mesh2);
 
@@ -107,8 +107,8 @@ vec3 World::trace(ray& r, int max_bounces)
         auto material = materials[materialID];
 
         // Evaluate material properties at the intersection UV
-        glm::vec3 albedo = material.albedo.evaluate(hit.uv);
-        glm::vec3 emission = material.emission.evaluate(hit.uv);
+        glm::vec3 albedo = material.getBaseColor(hit.uv);
+        glm::vec3 emission = material.getEmission(hit.uv);
         material.scatter(hit);
 
         inLight += emission * hit.rayColor;
@@ -123,7 +123,7 @@ void World::sampleRays(bool accumulate)
 
     sampleCount++;
 
-    int num_samples = 1;
+    int num_samples = 3;
     int max_bounces = 5;
     for(int heightIndex=0; heightIndex<cam.image_height; heightIndex++)
     {
