@@ -6,7 +6,8 @@
 #include <chrono>
 // #include <vector>
 
-renderer::renderer(World& world, int width, int height): world(world), width(width), height(height)
+renderer::renderer(World& world, Backend type, int width, int height) 
+: world(world), width(width), height(height)
 {
     init_window();
     std::string shaderPath = std::filesystem::current_path().string() + "/shaders/";
@@ -16,12 +17,22 @@ renderer::renderer(World& world, int width, int height): world(world), width(wid
     texWidth = world.cam.image_width;
     aspect_ratio = world.cam.aspect_ratio;
     nrChannels = 4;
+
+    // handle the backend
+    if (type == Backend::cpu)
+    {
+        renderBackend = std::make_unique<CPUBackend>(world);
+    }
+    else if (type == Backend::opengl)
+    {
+        renderBackend = std::make_unique<OpenGLBackend>(world);
+    }
 }
 
 void renderer::init_window()
 {
     glfwInit();
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
@@ -73,7 +84,7 @@ void renderer::setupFrame()
     glGenVertexArrays(1, &VAO); 
 }
 
-void renderer::updateFrame(std::vector<glm::vec4>& pixels)
+void renderer::updateFrame(const std::vector<glm::vec4>& pixels)
 {   
     onResize();
     glBindTexture(GL_TEXTURE_2D, texture);
@@ -88,21 +99,21 @@ void renderer::updateFrame(std::vector<glm::vec4>& pixels)
 }
 
 // Eventually want to move all opengl and window stuff out of renderer and maybe rename this
-void renderer::render(World& world)
+void renderer::render()
 {
     setupFrame();
     // render loop
     while(!glfwWindowShouldClose(window))
     {   
         auto t0 = std::chrono::high_resolution_clock::now();
-        world.sampleRays(accumulate);
+        renderBackend->render(accumulate);
 
-        updateFrame(world.pixels);
+        updateFrame(renderBackend->getPixels());
         auto t1 = std::chrono::high_resolution_clock::now();
         std::cout << std::chrono::duration<float,std::milli>(t1-t0).count() << " ms\n";
 
         auto camPos = world.cam.position;
-        processInput(world);
+        processInput();
         accumulate = (camPos == world.cam.position);
         
         glfwSwapBuffers(window);
@@ -111,7 +122,7 @@ void renderer::render(World& world)
     
     glfwTerminate();
 }
-void renderer::processInput(World& world)
+void renderer::processInput()
 {   
     auto cameraPos = world.cam.position;
     const float cameraSpeed = 0.2f; // adjust accordingly
@@ -165,6 +176,7 @@ void mouseCallback(GLFWwindow* window, double xpos, double ypos)
     }
 
     renderer* windowUser = static_cast<renderer*>(glfwGetWindowUserPointer(window));
+
     windowUser->accumulate = false;
 
     if (firstMouse)

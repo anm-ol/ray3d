@@ -1,0 +1,80 @@
+#version 430 core
+
+layout(local_size_x = 16, local_size_y = 16) in;
+
+// buffers
+layout(std430, binding = 0) buffer OutputBuffer {
+    vec4 pixels[];
+};
+
+// uniforms
+uniform bool u_Antialiasing;
+uniform vec3 u_CameraPosition;
+uniform vec3 u_FocalCenter;
+uniform vec3 u_PixelX;
+uniform vec3 u_PixelY;
+
+uniform int u_Width;
+uniform int u_Height;
+uniform int u_SampleCount;
+
+uint hash(uint x)
+{
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+
+float random(inout uint seed)
+{
+    seed = hash(seed);
+    return float(seed) / 4294967296.0;
+}
+
+struct Ray
+{
+    vec3 dir;
+    vec3 orig;
+};
+
+Ray getRay(ivec2 pixel, inout uint seed) 
+{
+    float xoffset = 0.0;
+    float yoffset = 0.0;
+
+    if (u_Antialiasing)
+    {
+        xoffset = random(seed) - 0.5;
+        yoffset = random(seed) - 0.5;
+    }
+
+    float h = float(pixel.y) + yoffset;
+    float w = float(pixel.x) + xoffset;
+
+    vec3 cornerPos = u_FocalCenter + (float(u_Height) / 2.0) * u_PixelY - (float(u_Width) / 2.0) * u_PixelX;
+    vec3 pixelPos = cornerPos - h * u_PixelY + w * u_PixelX;
+
+    Ray ray;
+    ray.orig = u_CameraPosition;
+    ray.dir = normalize(pixelPos - u_CameraPosition);
+
+    return ray;
+}
+
+// entry point
+void main()
+{
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    uint seed = uint(pixel.x)
+              + uint(pixel.y) * uint(u_Width)
+              + uint(u_SampleCount) * 719393u;
+
+    Ray ray = getRay(pixel, seed);
+
+    vec3 color = 0.5 * (ray.dir + 1.0);
+    int index = pixel.y * u_Width + pixel.x;
+    pixels[index] = vec4(color, 1.0);
+}

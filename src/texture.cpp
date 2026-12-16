@@ -55,6 +55,8 @@ glm::vec4 Texture::sample(float u , float v, bool repeatU) const {
 
     //Horizontal coordinates wrap: u = 1.2 becomes 0.2, and u = -0.2 becomes 0.8.
 
+    // v = 1.0f -v ;
+
     float x = u * (repeatU ? w : w - 1); 
     float y = v * (h - 1);
     int left = x;

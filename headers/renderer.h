@@ -1,8 +1,15 @@
 #pragma once
+
+#include <memory>
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
+
 #include "shader.h"
 #include "world.h"
+
+#include "backend/render_backend.h"
+#include "backend/cpu/cpu_backend.h"
+#include "backend/opengl/opengl_backend.h"
 
 class renderer
 {
@@ -30,14 +37,16 @@ public:
 
     World& world;
 
-    renderer(World& world, int width, int height);
+    std::unique_ptr<RenderBackend> renderBackend;
+
+    renderer(World& world, Backend type, int width, int height);
     void init_window();
-    void render(World& world);
+    void render();
     void setupFrame();
     void onResize();
-    void updateFrame(std::vector<glm::vec4>& pixels);
+    void updateFrame(const std::vector<glm::vec4>& pixels);
 
-    void processInput(World& world);
+    void processInput();
 };
 
 void mouseCallback(GLFWwindow* window, double xpos, double ypos);

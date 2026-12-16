@@ -18,7 +18,6 @@ struct Material
     std::shared_ptr<Texture> metallicTexture;
     std::shared_ptr<Texture> roughnessTexture;
     std::shared_ptr<Texture> emissiveTexture;
-    std::shared_ptr<Texture> normalTexture;
 
     Material() = default;
     Material(glm::vec3 albedo, float metal, float rough): baseColorFactor(albedo), metallicFactor(metal), roughnessFactor(rough) {} 
@@ -65,9 +64,9 @@ struct Material
         auto diffuseDir = glm::sphericalRand(1.0f) + hit.hitNormal;
         auto specularDir = glm::reflect(hit.r_in.dir, hit.hitNormal);
 
-        float r = getRoughness(hit.uv);
+        float roughness = getRoughness(hit.uv);
 
-        auto outDir = glm::mix(specularDir, diffuseDir, r); 
+        auto outDir = glm::mix(specularDir, diffuseDir, roughness); 
         hit.r_out = ray(orig, outDir);  
     }
 };

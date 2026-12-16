@@ -87,7 +87,7 @@ ray Camera::getRay(int width, int height)
     float yoffset = glm::linearRand(-1.0f, 1.0f)/2;
     
     float h = antialiasing ? (float)height + yoffset : (float)height;
-    float w = antialiasing ? (float)width + yoffset : (float)width;
+    float w = antialiasing ? (float)width + xoffset : (float)width;
 
     auto cornerPos = focal_center + (float)image_height/2 * pixelY - (float)image_width/2 * pixelX;
     auto pixelPos = cornerPos - h * pixelY + w * pixelX;
