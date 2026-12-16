@@ -4,6 +4,7 @@
 #include "backend/render_backend.h"
 #include "backend/opengl/compute_buffer.h"
 #include "backend/opengl/compute_shader.h"
+#include "backend/gpu_entities.h"
 
 class OpenGLBackend : public RenderBackend 
 {
@@ -11,14 +12,37 @@ public:
     OpenGLBackend(World& world) : world(world) 
     {
         // init buffers
-        size_t buffer_size = static_cast<size_t>(world.cam.image_width * world.cam.image_height * sizeof(glm::vec4));
-        outputBuffer.init(buffer_size);
-        accumBuffer.init(buffer_size);
+        initBuffers();
 
+        // load scene
+        loadScene();
+        
         // load the shader
         std::string shader_path = std::filesystem::current_path().string() + "/shaders/compute/";
         shader.load(shader_path + "raytracer.comp");
     };
+
+    void initBuffers()
+    {
+        size_t bufferSize = static_cast<size_t>(world.cam.image_width) * world.cam.image_height * sizeof(glm::vec4);
+        
+        outputBuffer.init(bufferSize);
+        accumBuffer.init(bufferSize);
+    }
+
+    void loadScene()
+    {
+        auto [spheres, materials] = packScene(world);
+
+        size_t sphereSize = spheres.size() * sizeof(gpu_Sphere);
+        size_t materialSize = materials.size() * sizeof(gpu_Material);
+
+        objectBuffer.init(sphereSize);
+        materialbuffer.init(materialSize);
+
+        objectBuffer.setData(spheres.data(), sphereSize);
+        materialbuffer.setData(materials.data(), materialSize);
+    }
 
     void render(bool accumulate) override
     {
@@ -28,6 +52,7 @@ public:
         // activate shader
         shader.use();
 
+        // set uniforms
         shader.setBool("u_Antialiasing", world.cam.antialiasing);
         shader.setVec3f("u_CameraPosition", world.cam.position);
         shader.setVec3f("u_FocalCenter", world.cam.focal_center);
@@ -38,8 +63,14 @@ public:
         shader.setInt("u_Height", world.cam.image_height);
         shader.setInt("u_SampleCount", sampleCount);
 
+        shader.setInt("u_MaxBounces", world.max_bounces);
+        shader.setInt("u_NumSamples", world.num_samples);
+
         // bind buffers
         outputBuffer.bind(0);
+        accumBuffer.bind(1);
+        objectBuffer.bind(2);
+        materialbuffer.bind(3);
 
         GLuint groupsX = (world.cam.image_width + LOCAL_SIZE - 1) / LOCAL_SIZE;
         GLuint groupsY = (world.cam.image_height + LOCAL_SIZE - 1) / LOCAL_SIZE;
@@ -74,6 +105,9 @@ private:
     
     ComputeBuffer outputBuffer;
     ComputeBuffer accumBuffer;
+
+    ComputeBuffer objectBuffer;
+    ComputeBuffer materialbuffer;
 
     World& world;
     int sampleCount = 0;

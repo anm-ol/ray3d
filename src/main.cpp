@@ -126,6 +126,9 @@ int main()
     World world = World();
     // setCornellBox(world);
 
+    world.max_bounces = 3;
+    world.num_samples = 10;
+
     renderer scene(world, Backend::opengl, 800, 600);
     scene.render();
 

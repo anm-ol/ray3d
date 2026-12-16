@@ -14,35 +14,67 @@ World::World()
 
     float ar = 9/16.0f;
     float f = 1.0f;
-    skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr");
+    // skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr");
+    skybox.setTexture(glm::vec3(0.678f, 0.847f, 0.902f));
     cam = Camera(f, ar, 80, 512);
 
-    Material mat;
-    mat = Material(glm::vec3(0.6f, 0.0f, 0.0f), 0, 0.0f);
-    materials.push_back(mat);
-    mat = Material(glm::vec3(1.0f), 1, 0.0f);
-    materials.push_back(mat); 
-    mat = Material(glm::vec3(0.8f, 0.8f, 0.7f), 1, 0.01f);
-    materials.push_back(mat);
-    mat = Material(glm::vec3(0.7f, 0.02f, 0.02f), 1, 0.01f);
-    materials.push_back(mat); 
-    mat = Material(glm::vec3(1.0f), 10.0f);
-    materials.push_back(mat); 
+       materials.clear();
 
-    // Spheres
-    auto s0 = std::make_shared<Sphere>(glm::vec3(2, 42, 2), 40.0f);
-    s0->materialID = 0;
-    // entities.push_back(s0);
+    // 0: Red, slightly rough
+    materials.emplace_back(
+        glm::vec3(0.8f, 0.025f, 0.015f), 0.0f, 0.35f
+    );
 
-    auto s1 = std::make_shared<Sphere>(glm::vec3(2, 1, -0.2f), 1.0f);
-    s1->materialID = 4;
-    entities.push_back(s1);
+    // 1: Gold metal
+    materials.emplace_back(
+        glm::vec3(0.95f, 0.65f, 0.2f), 1.0f, 0.2f
+    );
 
-    auto s2 = std::make_shared<Sphere>(glm::vec3(2, -41, 2), 40.0f);
-    s2->materialID = 2;
-    entities.push_back(s2);
+    // 2: Silver metal
+    materials.emplace_back(
+        glm::vec3(0.85f, 0.9f, 1.0f), 1.0f, 0.08f
+    );
 
-    auto s3 = std::make_shared<Sphere>(glm::vec3(-1.5f, 1, -1.0f), 0.5f);
-    s3->materialID = 3;
-    entities.push_back(s3);
+    // 3: Blue diffuse
+    materials.emplace_back(
+        glm::vec3(0.025f, 0.15f, 0.8f), 0.0f, 0.25f
+    );
+
+    // 4: Green diffuse
+    materials.emplace_back(
+        glm::vec3(0.05f, 0.65f, 0.18f), 0.0f, 0.5f
+    );
+
+    // 5: White rough surface
+    materials.emplace_back(
+        glm::vec3(0.8f, 0.8f, 0.8f), 0.0f, 0.9f
+    );
+
+    // 6: Emissive material
+    materials.emplace_back(glm::vec3(1.0f), 8.0f);
+
+    entities.clear();
+
+    auto addSphere = [&](glm::vec3 center, float radius, int materialID)
+    {
+        auto sphere = std::make_shared<Sphere>(center, radius);
+        sphere->materialID = materialID;
+        entities.push_back(sphere);
+    };
+
+    // Large ground
+    addSphere(glm::vec3(0.0f, -1000.0f, 0.0f), 1000.0f, 5);
+
+    // Main material showcase
+    addSphere(glm::vec3(-2.0f, 1.0f, -2.0f), 1.0f, 0);
+    addSphere(glm::vec3( 0.0f, 1.0f, -2.0f), 1.0f, 1);
+    addSphere(glm::vec3( 2.0f, 1.0f, -2.0f), 1.0f, 2);
+
+    // Smaller colored objects
+    addSphere(glm::vec3(-1.0f, 0.5f, 0.0f), 0.5f, 3);
+    addSphere(glm::vec3( 1.0f, 0.5f, 0.0f), 0.5f, 4);
+
+    // Emissive light sphere
+    addSphere(glm::vec3(0.0f, 5.0f, -2.0f), 0.7f, 6);
+    
 }
