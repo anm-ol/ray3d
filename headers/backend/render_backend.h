@@ -1,6 +1,6 @@
 #pragma once
 
-#include "world.h"
+#include "scene.h"
 
 enum class Backend { cpu, opengl, metal, cuda};
 

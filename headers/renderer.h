@@ -5,7 +5,7 @@
 #include <GLFW/glfw3.h>
 
 #include "shader.h"
-#include "world.h"
+#include "scene.h"
 
 #include "backend/render_backend.h"
 #include "backend/cpu/cpu_backend.h"
@@ -35,11 +35,11 @@ public:
     GLFWwindow* window;
     Shader shader;
 
-    World& world;
+    Scene& scene;
 
     std::unique_ptr<RenderBackend> renderBackend;
 
-    renderer(World& world, Backend type, int width, int height);
+    renderer(Scene& scene, Backend type, int width, int height);
     void init_window();
     void render();
     void setupFrame();

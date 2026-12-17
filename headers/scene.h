@@ -1,4 +1,5 @@
 #pragma once
+
 #include <vector>
 #include <memory>
 #include "entity.h"
@@ -6,7 +7,7 @@
 #include "skybox.h"
 #include "texture.h"
 
-class World
+class Scene
 {
 public:
     std::vector<std::shared_ptr<Entity>> entities;
@@ -17,6 +18,6 @@ public:
     Camera cam;
     Skybox skybox;
     
-    World();
+    Scene();
 };
 

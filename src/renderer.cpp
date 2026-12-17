@@ -1,4 +1,5 @@
 #include "renderer.h"
+
 #include <chrono>
 #include <filesystem>
 #include <iostream>
@@ -6,26 +7,26 @@
 #include <chrono>
 // #include <vector>
 
-renderer::renderer(World& world, Backend type, int width, int height) 
-: world(world), width(width), height(height)
+renderer::renderer(Scene& scene, Backend type, int width, int height) 
+: scene(scene), width(width), height(height)
 {
     init_window();
     std::string shaderPath = std::filesystem::current_path().string() + "/shaders/";
 	shader = Shader(shaderPath + "vert.glsl", shaderPath + "frag.glsl");
 
-    texHeight = world.cam.image_height;
-    texWidth = world.cam.image_width;
-    aspect_ratio = world.cam.aspect_ratio;
+    texHeight = scene.cam.image_height;
+    texWidth = scene.cam.image_width;
+    aspect_ratio = scene.cam.aspect_ratio;
     nrChannels = 4;
 
     // handle the backend
     if (type == Backend::cpu)
     {
-        renderBackend = std::make_unique<CPUBackend>(world);
+        renderBackend = std::make_unique<CPUBackend>(scene);
     }
     else if (type == Backend::opengl)
     {
-        renderBackend = std::make_unique<OpenGLBackend>(world);
+        renderBackend = std::make_unique<OpenGLBackend>(scene);
     }
 }
 
@@ -112,9 +113,9 @@ void renderer::render()
         auto t1 = std::chrono::high_resolution_clock::now();
         std::cout << std::chrono::duration<float,std::milli>(t1-t0).count() << " ms\n";
 
-        auto camPos = world.cam.position;
+        auto camPos = scene.cam.position;
         processInput();
-        accumulate = (camPos == world.cam.position);
+        accumulate = (camPos == scene.cam.position);
         
         glfwSwapBuffers(window);
         glfwPollEvents();    
@@ -126,11 +127,11 @@ void renderer::render()
 
 void renderer::processInput()
 {   
-    auto cameraPos = world.cam.position;
+    auto cameraPos = scene.cam.position;
     const float cameraSpeed = 0.2f; // adjust accordingly
-    auto cameraFront = world.cam.frontDir;
-    auto cameraUp = world.cam.upDir;
-    auto worldUp = glm::vec3(0, 1, 0);
+    auto cameraFront = scene.cam.frontDir;
+    auto cameraUp = scene.cam.upDir;
+    auto sceneUp = glm::vec3(0, 1, 0);
 
     static bool tabLastFrame = false;
 
@@ -150,7 +151,7 @@ void renderer::processInput()
     }
     else tabLastFrame = false;
 
-    glm::vec3 newCamPosition = world.cam.position;
+    glm::vec3 newCamPosition = scene.cam.position;
     if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
         newCamPosition = cameraPos + cameraSpeed * cameraFront;
     if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
@@ -160,12 +161,12 @@ void renderer::processInput()
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
         newCamPosition = cameraPos + glm::normalize(glm::cross(cameraFront, cameraUp)) * cameraSpeed;
     if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS)
-        newCamPosition = cameraPos + cameraSpeed * worldUp;
+        newCamPosition = cameraPos + cameraSpeed * sceneUp;
     if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS)
-        newCamPosition = cameraPos - cameraSpeed * worldUp;
+        newCamPosition = cameraPos - cameraSpeed * sceneUp;
 
     if (glfwGetInputMode(window, GLFW_CURSOR) != GLFW_CURSOR_NORMAL)
-        world.cam.setPosition(newCamPosition);
+        scene.cam.setPosition(newCamPosition);
 }
 
 void mouseCallback(GLFWwindow* window, double xpos, double ypos)
@@ -193,6 +194,6 @@ void mouseCallback(GLFWwindow* window, double xpos, double ypos)
     windowUser->lastX = xpos;
     windowUser->lastY = ypos;
 
-    auto& camera = windowUser->world.cam;
+    auto& camera = windowUser->scene.cam;
     camera.processCameraMovement(xoffset, yoffset);
 }

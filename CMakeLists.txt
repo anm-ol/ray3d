@@ -32,7 +32,7 @@ target_sources(ray3d
     PRIVATE
         src/main.cpp
         src/renderer.cpp
-        src/world.cpp
+        src/scene.cpp
         src/entity.cpp
         src/camera.cpp
         src/ray.cpp

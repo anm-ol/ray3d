@@ -16,6 +16,12 @@ struct Texture {
 
     glm::vec4 sample(float u , float v, bool repeatU = true) const;
 
+    // getters
+    int getWidth() const { return w; }
+    int getHeight() const { return h; }
+    int getChannels() const { return c; }
+    const float* getData() const { return data.data(); }
+
 private:
     int w = 0, h = 0, c = 0;
     std::vector<float> data;

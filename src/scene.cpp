@@ -1,17 +1,13 @@
-#include "world.h"
+#include "scene.h"
+
 #include <random>
-#include <iostream>
-#include <string>
 #define GLM_ENABLE_EXPERIMENTAL
 #include <glm/gtx/string_cast.hpp>
 
 using namespace std;
 
-World::World()
+Scene::Scene()
 {
-// default world setup, should probably add stuff later to 
-// actually init attributes of the world
-
     float ar = 9/16.0f;
     float f = 1.0f;
     // skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr");
@@ -77,12 +73,20 @@ World::World()
     // Emissive light sphere
     addSphere(glm::vec3(0.0f, 5.0f, -2.0f), 0.7f, 6);
 
-    glm::vec3 pos1{0, 0.5, 0};
-    glm::vec3 rot1{0};
-    glm::vec3 scale1{1};
+    glm::vec3 pos1{0, 0.2, 1};
+    glm::vec3 rot1{0, -90, 0};
+    glm::vec3 scale1{0.3};
     Transform trans(pos1, rot1, scale1);
 
-    auto mesh = std::make_shared<Mesh>("models/Dragon_80K.obj", trans);
-    mesh->materialID = 4;
-    entities.push_back(mesh);
+    Material mat{};
+    mat.baseColorTexture = std::make_shared<Texture>("models/scene/Base.png");
+    // mat.roughnessTexture = std::make_shared<Texture>("models/tool_cart_rough_1k.png");
+    mat.emissiveTexture = std::make_shared<Texture>("models/scene/emissiveMap1.png");
+    mat.emissiveFactor = glm::vec3(0.7, 0, 0.2);
+    mat.emissiveStrength = 100;
+    materials.push_back(mat);
+
+    std::shared_ptr<Mesh> mesh2 = std::make_shared<Mesh>("models/scene/scene.obj", trans);
+    mesh2->materialID = 7;
+    entities.push_back(mesh2);
 }

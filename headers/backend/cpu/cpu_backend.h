@@ -6,12 +6,12 @@
 class CPUBackend : public RenderBackend
 {   
 public:
-    CPUBackend(World& world) : world(world) { reset(); }
+    CPUBackend(Scene& scene) : scene(scene) { reset(); }
 
     void render(bool accumulate) override
     {      
         sampleCount++;
-        Camera& cam = world.cam;
+        Camera& cam = scene.cam;
 
         for(int heightIndex = 0; heightIndex < cam.image_height; heightIndex++)
         {
@@ -20,10 +20,10 @@ public:
                 int i = heightIndex * cam.image_width + widthIndex;
                 ray r = cam.getRay(widthIndex, heightIndex);
                 glm::vec4 pixelColor = glm::vec4(0);
-                for(int j=0; j<world.num_samples; j++)
-                    pixelColor += glm::vec4(trace(r, world.max_bounces), 1.0);
+                for(int j=0; j<scene.num_samples; j++)
+                    pixelColor += glm::vec4(trace(r, scene.max_bounces), 1.0);
 
-                pixelColor /= float(world.num_samples);
+                pixelColor /= float(scene.num_samples);
                 pixelColor.w = 1.0;
 
                 if (accumulate)
@@ -44,7 +44,7 @@ public:
 
     void reset() override
     {
-        size_t new_size = world.cam.image_width * world.cam.image_height;
+        size_t new_size = scene.cam.image_width * scene.cam.image_height;
         pixels.assign(new_size, glm::vec4(0.0,0,0,1));
         accumPixels.assign(new_size, glm::vec4(0.0,0,0,1));
         sampleCount = 0;
@@ -53,7 +53,7 @@ public:
     std::vector<glm::vec4> getPixels() override { return pixels; }
 
 private:
-    World& world;
+    Scene& scene;
     std::vector<glm::vec4> pixels;
     std::vector<glm::vec4> accumPixels;
 
@@ -62,10 +62,10 @@ private:
     bool ray_hit(ray& r, hitInfo& hit, uint32_t& entityID)
     {
         float last_t;
-        for(size_t i = 0; i< world.entities.size(); i++)
+        for(size_t i = 0; i< scene.entities.size(); i++)
         {   
             last_t = hit.closest_t;
-            auto e = world.entities[i];
+            auto e = scene.entities[i];
             if(e->ray_hit(r, hit))
             {
                 if(last_t != hit.closest_t)
@@ -90,12 +90,12 @@ private:
             uint32_t closestEntity; 
             if(!ray_hit(hit.r_in, hit, closestEntity))
             {
-                inLight += world.skybox.sampleColor(hit.r_in.dir) * hit.rayColor;
+                inLight += scene.skybox.sampleColor(hit.r_in.dir) * hit.rayColor;
                 return inLight;
 
             }  
-            auto materialID = world.entities[closestEntity]->materialID;
-            auto material = world.materials[materialID];
+            auto materialID = scene.entities[closestEntity]->materialID;
+            auto material = scene.materials[materialID];
 
             // Evaluate material properties at the intersection UV
             glm::vec3 albedo = material.getBaseColor(hit.uv);

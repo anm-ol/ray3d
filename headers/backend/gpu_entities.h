@@ -1,10 +1,15 @@
 #pragma once
 
 #include <glm/glm.hpp>
-#include "world.h"
+#include <unordered_map>
+#include <vector>
+
+#include "scene.h"
 #include "bvh.h"
 
-struct gpu_Sphere {
+
+struct gpu_Sphere 
+{
     glm::vec4 centerRadius;
     glm::uvec4 materialID;
 };
@@ -42,9 +47,15 @@ struct gpu_BVHNode
 
 struct gpu_Material 
 {
-    glm::vec4 baseColor;
-    glm::vec4 emission;
-    glm::vec4 metallicRoughness;
+    glm::vec4 baseColor; // xyz = baseColor
+    glm::vec4 emission; // xyz = emission, w = strength 
+    glm::vec4 metallicRoughness; // y = roughness, z = metallic
+    
+    glm::ivec4 textureIDs;
+    // x = baseColor
+    // y = roughness
+    // z = metallic
+    // w = emissive
 };
 
 struct gpu_Scene
@@ -54,13 +65,32 @@ struct gpu_Scene
     std::vector<gpu_Triangle> triangles;
     std::vector<gpu_BVHNode> bvhNodes;
     std::vector<gpu_Material> materials;
+    std::vector<Texture*> textures;
+    std::unordered_map<const Texture*, int> textureMap;
+    int skyBoxTextureId = -1;
 };
 
-inline gpu_Scene parseScene(World& world) 
+inline int registerTexture(gpu_Scene& scene, Texture* texture)
+{
+    if (!texture || texture->isEmpty())
+        return -1;
+
+    auto [it, inserted] = scene.textureMap.try_emplace(
+        texture,
+        static_cast<int>(scene.textures.size())
+    );
+
+    if (inserted)
+        scene.textures.push_back(texture);
+
+    return it->second;
+}
+
+inline gpu_Scene parseScene(Scene& scene) 
 {
     gpu_Scene g_scene;
 
-    for (const auto& entity : world.entities)
+    for (const auto& entity : scene.entities)
     {
         if (auto sphere = dynamic_cast<const Sphere*>(entity.get()))
         {
@@ -133,14 +163,24 @@ inline gpu_Scene parseScene(World& world)
         }
     }
 
-    for (const auto& material : world.materials)
+    for (const auto& material : scene.materials)
     {
         gpu_Material g_mat{};
         g_mat.baseColor = glm::vec4(material.baseColorFactor, 1.0f);
-        g_mat.emission = glm::vec4(material.emissiveFactor * material.emissiveStrength, 0.0f);
+        g_mat.emission = glm::vec4(material.emissiveFactor, material.emissiveStrength);
         g_mat.metallicRoughness = glm::vec4(0.0f, material.roughnessFactor, material.metallicFactor, 0.0f);
+
+        g_mat.textureIDs = glm::ivec4(
+            registerTexture(g_scene, material.baseColorTexture.get()),
+            registerTexture(g_scene, material.roughnessTexture.get()),
+            registerTexture(g_scene, material.metallicTexture.get()),
+            registerTexture(g_scene, material.emissiveTexture.get())
+        );
         g_scene.materials.push_back(g_mat);
     }
+
+    // register the skybox
+    g_scene.skyBoxTextureId = registerTexture(g_scene, scene.skybox.getTexture());
 
     return g_scene;
 }

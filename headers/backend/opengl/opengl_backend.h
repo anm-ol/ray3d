@@ -5,11 +5,12 @@
 #include "backend/opengl/compute_buffer.h"
 #include "backend/opengl/compute_shader.h"
 #include "backend/gpu_entities.h"
+#include "backend/opengl/texture_register.h"
 
 class OpenGLBackend : public RenderBackend 
 {
 public:
-    OpenGLBackend(World& world) : world(world) 
+    OpenGLBackend(Scene& scene) : scene(scene) 
     {   
         // init render query (gpu profiling)
         initQuery();
@@ -27,7 +28,7 @@ public:
 
     void initBuffers()
     {
-        size_t bufferSize = static_cast<size_t>(world.cam.image_width) * world.cam.image_height * sizeof(glm::vec4);
+        size_t bufferSize = static_cast<size_t>(scene.cam.image_width) * scene.cam.image_height * sizeof(glm::vec4);
         
         outputBuffer.init(bufferSize);
         accumBuffer.init(bufferSize);
@@ -35,13 +36,17 @@ public:
 
     void loadScene()
     {   
-        auto scene = parseScene(world);
+        auto sceneData = parseScene(scene);
 
-        sphereBuffer.init(scene.spheres.data(), scene.spheres.size() * sizeof(gpu_Sphere));
-        meshBuffer.init(scene.meshes.data(), scene.meshes.size() * sizeof(gpu_Mesh));
-        bvhBuffer.init(scene.bvhNodes.data(), scene.bvhNodes.size() * sizeof(gpu_BVHNode));
-        triangleBuffer.init(scene.triangles.data(), scene.triangles.size() * sizeof(gpu_Triangle));
-        materialBuffer.init(scene.materials.data(), scene.materials.size() * sizeof(gpu_Material));
+        // setup buffers
+        sphereBuffer.init(sceneData.spheres.data(), sceneData.spheres.size() * sizeof(gpu_Sphere));
+        meshBuffer.init(sceneData.meshes.data(), sceneData.meshes.size() * sizeof(gpu_Mesh));
+        bvhBuffer.init(sceneData.bvhNodes.data(), sceneData.bvhNodes.size() * sizeof(gpu_BVHNode));
+        triangleBuffer.init(sceneData.triangles.data(), sceneData.triangles.size() * sizeof(gpu_Triangle));
+        materialBuffer.init(sceneData.materials.data(), sceneData.materials.size() * sizeof(gpu_Material));
+
+        // upload textures
+        textureRegister.upload(sceneData.textures);
     }
 
     void render(bool accumulate) override
@@ -55,18 +60,19 @@ public:
         shader.use();
 
         // set uniforms
-        shader.setBool("u_Antialiasing", world.cam.antialiasing);
-        shader.setVec3f("u_CameraPosition", world.cam.position);
-        shader.setVec3f("u_FocalCenter", world.cam.focal_center);
-        shader.setVec3f("u_PixelX", world.cam.pixelX);
-        shader.setVec3f("u_PixelY", world.cam.pixelY);
+        // shader.setInt("", scene.)
+        shader.setBool("u_Antialiasing", scene.cam.antialiasing);
+        shader.setVec3f("u_CameraPosition", scene.cam.position);
+        shader.setVec3f("u_FocalCenter", scene.cam.focal_center);
+        shader.setVec3f("u_PixelX", scene.cam.pixelX);
+        shader.setVec3f("u_PixelY", scene.cam.pixelY);
 
-        shader.setInt("u_Width", world.cam.image_width);
-        shader.setInt("u_Height", world.cam.image_height);
+        shader.setInt("u_Width", scene.cam.image_width);
+        shader.setInt("u_Height", scene.cam.image_height);
         shader.setInt("u_SampleCount", sampleCount);
 
-        shader.setInt("u_MaxBounces", world.max_bounces);
-        shader.setInt("u_NumSamples", world.num_samples);
+        shader.setInt("u_MaxBounces", scene.max_bounces);
+        shader.setInt("u_NumSamples", scene.num_samples);
 
         // bind buffers
         outputBuffer.bind(0);
@@ -78,9 +84,12 @@ public:
         triangleBuffer.bind(5);
         materialBuffer.bind(6);
 
+        // bind all textures
+        textureRegister.bindAll();
+
         // dispatch shader
-        GLuint groupsX = (world.cam.image_width + LOCAL_SIZE - 1) / LOCAL_SIZE;
-        GLuint groupsY = (world.cam.image_height + LOCAL_SIZE - 1) / LOCAL_SIZE;
+        GLuint groupsX = (scene.cam.image_width + LOCAL_SIZE - 1) / LOCAL_SIZE;
+        GLuint groupsY = (scene.cam.image_height + LOCAL_SIZE - 1) / LOCAL_SIZE;
 
         startQuery();
 
@@ -104,7 +113,7 @@ public:
     std::vector<glm::vec4> getPixels() override 
     {   
         // TODO
-        std::vector<glm::vec4> pixels(world.cam.image_width * world.cam.image_height);
+        std::vector<glm::vec4> pixels(scene.cam.image_width * scene.cam.image_height);
         outputBuffer.getData(pixels.data());
         return pixels;
     }
@@ -163,7 +172,9 @@ private:
     ComputeBuffer triangleBuffer;
     ComputeBuffer materialBuffer;
 
-    World& world;
+    TextureRegister textureRegister;
+
+    Scene& scene;
     int sampleCount = 0;
     const int LOCAL_SIZE = 16;
 

@@ -23,8 +23,10 @@ bool Texture::isEmpty() const
 
 bool Texture::load(const char* file) {
     int width = 0, height = 0, channels = 0;
+    int desired_channels = 4;
 
-    float* loaded = stbi_loadf(file, &width, &height, &channels, 0);
+    stbi_set_flip_vertically_on_load(true);
+    float* loaded = stbi_loadf(file, &width, &height, &channels, desired_channels);
 
     if (loaded == nullptr)
     {
@@ -33,11 +35,12 @@ bool Texture::load(const char* file) {
     }
 
     clear();
-    data.assign(loaded, loaded + (size_t)width * height * channels);
+    data.assign(loaded, loaded + (size_t)width * height * desired_channels);
+    stbi_image_free(loaded);
 
     w = width;
     h = height;
-    c = channels;
+    c = desired_channels;
 
     return true;
 }
@@ -54,8 +57,6 @@ glm::vec4 Texture::sample(float u , float v, bool repeatU) const {
     v = std::clamp(v, 0.0f, 1.0f); //vertical image coordinate 
 
     //Horizontal coordinates wrap: u = 1.2 becomes 0.2, and u = -0.2 becomes 0.8.
-
-    // v = 1.0f -v ;
 
     float x = u * (repeatU ? w : w - 1); 
     float y = v * (h - 1);
@@ -76,7 +77,7 @@ glm::vec4 Texture::pixel(int x, int y) const {
     float r = data[i];
     float g = (c > 1) ? data[i + 1] : r;
     float b = (c > 2) ? data[i + 2] : r;
-    float a = (c > 3) ? data[i + 3] : 255.0f;
+    float a = (c > 3) ? data[i + 3] : 1.0f;
 
     return glm::vec4(r, g, b, a);
 }

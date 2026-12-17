@@ -14,6 +14,21 @@ struct Ray
     vec3 dir;
 };
 
+struct hitInfo
+{
+    Ray r_in;
+    Ray r_out;
+    
+    vec3 hitPoint;
+    vec3 hitNormal;
+    vec3 rayColor;
+    vec2 uv;
+
+    float closest_t;
+
+    uint materialID;
+};
+
 struct Sphere
 {
     vec4 centerRadius;
@@ -42,25 +57,20 @@ struct BVHNode
 
 struct Material
 {
-    vec4 baseColor;
-    vec4 emission;
-    vec4 metallicRoughness; // g = roughness, b = metallic
+    vec4 baseColor; // xyz = baseColor
+    vec4 emission;  // xyz = emission, w = strength 
+    vec4 metallicRoughness; // y = roughness, z = metallic
+
+    ivec4 textureIDs;
+    // x = baseColor
+    // y = roughness
+    // z = metallic
+    // w = emissive
 };
 
-struct hitInfo
-{
-    Ray r_in;
-    Ray r_out;
-    
-    vec3 hitPoint;
-    vec3 hitNormal;
-    vec3 rayColor;
-    vec2 uv;
-
-    float closest_t;
-
-    uint materialID;
-};
+// textures
+#define MAX_TEXTURES 16
+layout(binding = 0) uniform sampler2D textures[MAX_TEXTURES];
 
 // buffers
 layout(std430, binding = 0) buffer outputBuffer {
@@ -92,6 +102,7 @@ layout(std430, binding = 6) readonly buffer materialBuffer {
 };
 
 // uniforms
+uniform int u_skyBoxTextureId;
 uniform bool u_Antialiasing;
 uniform vec3 u_CameraPosition;
 uniform vec3 u_FocalCenter;
@@ -104,6 +115,49 @@ uniform int u_SampleCount;
 
 uniform int u_MaxBounces;
 uniform int u_NumSamples;
+
+
+// helper material functions 
+vec3 getBaseColor(Material mat, vec2 uv)
+{
+    int textureId = mat.textureIDs.x;
+    vec4 baseColor = mat.baseColor;
+
+    if (textureId != -1)
+        baseColor *= texture(textures[textureId], uv);
+    
+    return vec3(baseColor);
+}
+
+float getRoughness(Material mat, vec2 uv)
+{
+    int textureId = mat.textureIDs.y;
+    float roughness = mat.metallicRoughness.y;
+
+    if (textureId != -1)
+        roughness *= texture(textures[textureId], uv).r;
+    
+    return roughness;
+}
+
+float getMetallic(Material mat)
+{
+    return mat.metallicRoughness.z;
+}
+
+vec3 getEmission(Material mat, vec2 uv)
+{   
+
+    vec3 emissiveFator = mat.emission.xyz;
+    float emissiveStrength = mat.emission.w;
+    vec3 emission = emissiveFator * emissiveStrength;
+
+    int textureId = mat.textureIDs.w;
+    if (textureId != -1)
+        emission *= texture(textures[textureId], uv).rgb;
+
+    return emission;
+}
 
 uint hash(uint x)
 {
@@ -164,7 +218,8 @@ void scatter(inout hitInfo hit, Material mat, inout uint seed)
     vec3 orig = hit.hitPoint + 0.01 * hit.hitNormal;
     vec3 diffuseDir = sphericalRand(seed) + hit.hitNormal;
     vec3 specularDir = reflect(hit.r_in.dir, hit.hitNormal);
-    float roughness = mat.metallicRoughness.g;
+    
+    float roughness = getRoughness(mat, hit.uv);
     vec3 outDir = normalize(mix(specularDir, diffuseDir, roughness));
     
     hit.r_out = Ray(orig, outDir);
@@ -174,7 +229,7 @@ void scatter(inout hitInfo hit, Material mat, inout uint seed)
 bool RaySphere(Ray r, Sphere s, inout hitInfo hit)
 {
     float radius = s.centerRadius.w;
-    vec3 center = s.centerRadius.xyz;
+    vec3 center = vec3(s.centerRadius);
 
     vec3 oc = r.orig - center;
 
@@ -434,12 +489,14 @@ vec3 tracePath(Ray ray, int maxBounces, inout uint seed)
         // return hit.hitNormal * 0.5 + 0.5;
 
         Material mat = materials[hit.materialID];
-        vec3 albedo = mat.baseColor.rgb;
-        vec3 emission = mat.emission.rgb;
+        vec3 albedo = getBaseColor(mat, hit.uv);
+        vec3 emission = getEmission(mat, hit.uv);
+
         scatter(hit, mat, seed);
 
         inLight += emission * hit.rayColor;
         hit.rayColor *= albedo;
+
 
         // after scatter
         hit.r_in = hit.r_out;
