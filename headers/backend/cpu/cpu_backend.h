@@ -13,8 +13,6 @@ public:
         sampleCount++;
         Camera& cam = world.cam;
 
-        int num_samples = 3;
-        int max_bounces = 5;
         for(int heightIndex = 0; heightIndex < cam.image_height; heightIndex++)
         {
             for(int widthIndex = 0; widthIndex < cam.image_width; widthIndex++)
@@ -22,8 +20,10 @@ public:
                 int i = heightIndex * cam.image_width + widthIndex;
                 ray r = cam.getRay(widthIndex, heightIndex);
                 glm::vec4 pixelColor = glm::vec4(0);
-                for(int j=0; j<num_samples; j++)
-                    pixelColor += glm::vec4(trace(r, max_bounces), 1.0);
+                for(int j=0; j<world.num_samples; j++)
+                    pixelColor += glm::vec4(trace(r, world.max_bounces), 1.0);
+
+                pixelColor /= float(world.num_samples);
                 pixelColor.w = 1.0;
 
                 if (accumulate)

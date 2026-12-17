@@ -11,12 +11,14 @@
 // cross(b - a, c - a), and Material::scatter only bounces rays off that side.
 static void addQuad(World& world, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d, uint32_t materialID)
 {
-    auto t0 = std::make_shared<Triangle>(a, b, c);
-    auto t1 = std::make_shared<Triangle>(a, c, d);
-    t0->materialID = materialID;
-    t1->materialID = materialID;
-    world.entities.push_back(t0);
-    world.entities.push_back(t1);
+    std::vector<Triangle> triangles;
+    triangles.emplace_back(a, b, c);
+    triangles.emplace_back(a, c, d);
+    auto mesh = std::make_shared<Mesh>(std::move(triangles));
+    
+    mesh->materialID = materialID;
+
+    world.entities.push_back(mesh);
 }
 
 // Adds a closed box of the given full size, centred at `center`, rotated
@@ -52,7 +54,7 @@ void setCornellBox(World& world)
 {
     world.entities.clear();
     world.materials.clear();
-    world.skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr"); // nothing outside the box emits light
+    // world.skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr"); // nothing outside the box emits light
     world.skybox.setTexture(glm::vec3(0));
 
     // Square image and a narrow FOV so the open front of the room fills the frame.
@@ -63,13 +65,12 @@ void setCornellBox(World& world)
     // world.accumPixels.assign(numPixels, glm::vec4(0, 0, 0, 1));
     // world.sampleCount = 0;
 
-    enum : uint32_t { WHITE = 0, RED, GREEN, LIGHT, SHINY, SIDE_LIGHT };
+    enum : uint32_t { WHITE = 0, RED, GREEN, LIGHT, SHINY };
     world.materials.push_back(Material(glm::vec3(0.73f), 0.0f, 1.0f));
     world.materials.push_back(Material(glm::vec3(0.65f, 0.05f, 0.05f), 0.0f, 1.0f));
     world.materials.push_back(Material(glm::vec3(0.12f, 0.45f, 0.15f), 0.0f, 1.0f));
     world.materials.push_back(Material(glm::vec3(1.0f, 0.9f, 0.75f), 4.0f));
     world.materials.push_back(Material(glm::vec3(0.7f), 0.95f, 0.01f)); // polished metal
-    world.materials.push_back(Material(glm::vec3(1.0f, 0.9f, 0.05f), 5.0f)); // warm side light
     
     // Room walls, all facing inward.
     addQuad(world, {-1, -1, 0}, {-1, -1, 2}, { 1, -1, 2}, { 1, -1, 0}, WHITE); // floor,   normal +Y
@@ -78,56 +79,27 @@ void setCornellBox(World& world)
     addQuad(world, { 1, -1, 0}, { 1, -1, 2}, { 1,  1, 2}, { 1,  1, 0}, RED);   // left,    normal -X
     addQuad(world, {-1, -1, 0}, {-1,  1, 0}, {-1,  1, 2}, {-1, -1, 2}, GREEN); // right,   normal +X
 
-    // A shallow rectangular feature mounted on the back wall.
-    // addBox(world, glm::vec3(0.0f, 1.0f, 1.6f), glm::vec3(1.15f, 0.07f, 0.08f), 0.0f, LIGHT);
-
-    // Compact warm, glowing fixture mounted on the left side wall.
-    addBox(world, glm::vec3(-0.6f, -0.5f, 1.0f), glm::vec3(0.08f, 0.20f, 0.08f), 0.0f, SIDE_LIGHT);
-
     // Area light just below the ceiling, facing down.
     const float ly = 0.98f, ls = 0.24f;
-    // addQuad(world, {-ls, ly, 1 - ls}, {ls, ly, 1 - ls}, {ls, ly, 1 + ls}, {-ls, ly, 1 + ls}, LIGHT);
+    addQuad(world, {-ls, ly, 1 - ls}, {ls, ly, 1 - ls}, {ls, ly, 1 + ls}, {-ls, ly, 1 + ls}, LIGHT);
 
-    // Tall box at the back-left, short box at the front-right.
-    // addBox(world, glm::vec3( 0.35f, -0.40f, 1.30f), glm::vec3(0.6f, 1.2f, 0.6f),  18.0f, WHITE);
-    // addBox(world, glm::vec3(-0.35f, -0.70f, 0.65f), glm::vec3(0.6f, 0.6f, 0.6f), -15.0f, WHITE);'
-
-    auto mat = Material();
-    mat.baseColorTexture = std::make_shared<Texture>("models/vintage_day_bed_1k/textures/vintage_day_bed_diff_1k.png");
-    mat.roughnessTexture = std::make_shared<Texture>("models/vintage_day_bed_1k/textures/vintage_day_bed_rough_1k.png");
-    world.materials.push_back(mat);
-
-    glm::vec3 pos{0.6f, -1.0f, 0.4f};
-    glm::vec3 rot{0.0f, 270.0f, 0.0f};
-    glm::vec3 scale{0.0006f};
-    Transform trans(pos, rot, scale);
-
-    std::shared_ptr<Mesh> mesh1 = std::make_shared<Mesh>("models/vintage_day_bed_1k/vintage_day_bed_1k.obj", trans);
-    mesh1->materialID = 6;
-    world.entities.push_back(mesh1);
-
-    auto mat1 = Material();
-    mat1.baseColorTexture = std::make_shared<Texture>("models/wooden_table_02_1k/textures/wooden_table_02_diff_1k.png");
-    mat1.roughnessTexture = std::make_shared<Texture>("models/wooden_table_02_1k/textures/wooden_table_02_rough_1k.png");
-    world.materials.push_back(mat1);
-
-    glm::vec3 pos1{-0.6f, -1.0f, 1.0f};
-    glm::vec3 rot1{0.0f, 135.0f, 0.0f};
-    glm::vec3 scale1{0.0005f};
+    glm::vec3 pos1{0.0f, -0.5f, 0.5f};
+    glm::vec3 rot1{0.0f, -45.0f, 0.0f};
+    glm::vec3 scale1{1.74};
     Transform trans1(pos1, rot1, scale1);
 
-    std::shared_ptr<Mesh> mesh2 = std::make_shared<Mesh>("models/wooden_table_02_1k/wooden_table_02_1k.obj", trans1);
-    mesh2->materialID = 7;
+    std::shared_ptr<Mesh> mesh2 = std::make_shared<Mesh>("models/Dragon_80K.obj", trans1);
+    mesh2->materialID = SHINY;
     world.entities.push_back(mesh2);
 }
 
 int main()
 {
     World world = World();
-    // setCornellBox(world);
+    setCornellBox(world);
 
-    world.max_bounces = 3;
-    world.num_samples = 10;
+    world.max_bounces = 10;
+    world.num_samples = 5;
 
     renderer scene(world, Backend::opengl, 800, 600);
     scene.render();

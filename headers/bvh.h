@@ -18,15 +18,17 @@ public:
 struct BVHNode 
 {
     AABB bbox;
-    BVHNode* leftChild = nullptr;
-    BVHNode* rightChild = nullptr;
-    std::vector<Triangle*> triangles;
+    
+    int leftChildIndex = -1;
+    int rightChildIndex = -1;
+
+    int triangleStartIndex = -1;
+    int triangleCount = 0;
     
     // checking for leaf nodes
     bool isLeafNode() const 
     {
-        return (leftChild == nullptr && rightChild == nullptr) &&
-                triangles.size() > 0;
+        return (leftChildIndex == -1 && rightChildIndex == -1);
     }
 };
 
@@ -36,14 +38,12 @@ public:
     BVH(std::vector<Triangle>& triangles, int depth);
     bool ray_hit(ray& r, hitInfo& hit);
 
-    ~BVH();
-    BVH(const BVH&) = delete;
-    BVH& operator=(const BVH&) = delete;
-    BVH(BVH&&) = delete;
-    BVH& operator=(BVH&&) = delete;
+    BVHNode getRootNode() { return nodes[0]; }
+    std::vector<BVHNode> getNodes() {return nodes; }
 
 private:
-    BVHNode* rootNode = nullptr;
-    void splitBVH(BVHNode* rootNode, int depth);
-    void deleteTree(BVHNode* node);
+    std::vector<Triangle>& triangles;
+    std::vector<BVHNode> nodes;
+
+    int splitBVH(int start, int end, int depth);
 };

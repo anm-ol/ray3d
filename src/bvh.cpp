@@ -39,106 +39,97 @@ bool AABB::ray_hit(ray &ray, hitInfo &hit)
 bool BVH::ray_hit(ray &r, hitInfo &hit)
 {
     // start traversal only from rootNode
-    if (!rootNode) return false;
+    if (nodes.empty()) return false;
 
     bool hitAnything = false;
-    std::stack<BVHNode*> stack;
-    stack.push(rootNode);
+    std::stack<int> stack;
+    stack.push(0); // push the root node
 
     while (!stack.empty())
     {
-        BVHNode* node = stack.top();
+        int nodeIndex = stack.top();
         stack.pop();
+        BVHNode& node = nodes[nodeIndex];
 
         // ray doesn't intersect bbox; skip this node
         hitInfo boxHit(r);
-        if (!node->bbox.ray_hit(r, boxHit)) continue;
+        if (!node.bbox.ray_hit(r, boxHit)) continue;
 
         // skip nodes whose bbox is farther than the closest_t found so far
         if (boxHit.closest_t > hit.closest_t) continue;
 
         // leaf node; check triangles
-        if (node->isLeafNode()) 
+        if (node.isLeafNode()) 
         {
-            for (Triangle* t : node->triangles)
+            for (int i = node.triangleStartIndex; i < node.triangleStartIndex + node.triangleCount; i++)
             {
-                if (t->ray_hit(r, hit))
+                if (triangles[i].ray_hit(r, hit))
                 {
                     hitAnything = true;
                 }
             }
-
         } 
 
         // recurse child nodes
         else 
         {
-            if (node->leftChild) stack.push(node->leftChild);
-            if (node->rightChild) stack.push(node->rightChild);
+            stack.push(node.leftChildIndex);
+            stack.push(node.rightChildIndex);
         }
     }
 
     return hitAnything;
 }
 
-BVH::BVH(std::vector<Triangle> &triangles, int depth)
+BVH::BVH(std::vector<Triangle> &triangles, int depth) : triangles(triangles)
 {
-    rootNode = new BVHNode();
-
-    rootNode->triangles.reserve(triangles.size());
-    for (Triangle &triangle : triangles)
-    {
-        rootNode->triangles.push_back(&triangle);
-    }
-
-    // recursively split traingles: rootNode -> children
-    splitBVH(rootNode, depth);
+    if (!triangles.empty())
+        splitBVH(0, triangles.size(), depth);
 }
 
-BVH::~BVH()
+// split bvh recursively
+int BVH::splitBVH(int start, int end, int depth)
 {
-    deleteTree(rootNode);
-}
-
-// split to for bvh recursively
-void BVH::splitBVH(BVHNode *rootNode, int depth)
-{
-    if (!rootNode || rootNode->triangles.empty())
-        return;
+    int lastNodeIndex = nodes.size();
+    nodes.emplace_back();   // add a new node for split
+    int count = end - start;
 
     // Calculate the bounding box
-    Triangle *first = rootNode->triangles[0];
+    Triangle& first = triangles[start]; 
 
-    rootNode->bbox.min = glm::min(
-        glm::min(first->vertices[0], first->vertices[1]), first->vertices[2]
+    glm::vec3 bboxMin = glm::min(
+        glm::min(first.vertices[0], first.vertices[1]), first.vertices[2]
     );
 
-    rootNode->bbox.max = glm::max(
-        glm::max(first->vertices[0], first->vertices[1]), first->vertices[2]
+    glm::vec3 bboxMax = glm::max(
+        glm::max(first.vertices[0], first.vertices[1]), first.vertices[2]
     );
 
-    for (Triangle *t : rootNode->triangles)
+    for (int i = start + 1; i < end; i++)
     {
-        rootNode->bbox.min = glm::min(
-            rootNode->bbox.min,
-            glm::min(glm::min(t->vertices[0], t->vertices[1]), t->vertices[2])
-        );
-
-        rootNode->bbox.max = glm::max(
-            rootNode->bbox.max,
-            glm::max(glm::max(t->vertices[0], t->vertices[1]), t->vertices[2])
-        );
+        Triangle& tri = triangles[i];
+        for (int v = 0; v < 3; v++)
+        {
+            bboxMin = glm::min(bboxMin, tri.vertices[v]);
+            bboxMax = glm::max(bboxMax, tri.vertices[v]);
+        }
     }
+
+    nodes[lastNodeIndex].bbox.min = bboxMin;
+    nodes[lastNodeIndex].bbox.max = bboxMax;
 
     // Stop at maximum depth or when splitting is unnecessary
     constexpr size_t MAX_LEAF_TRIANGLES = 4;
 
-    if (depth <= 0 ||
-        rootNode->triangles.size() <= MAX_LEAF_TRIANGLES)
-        return;
+    if (depth <= 0 || count <= MAX_LEAF_TRIANGLES)
+    {
+        nodes[lastNodeIndex].triangleStartIndex = start;
+        nodes[lastNodeIndex].triangleCount = count;
+        return lastNodeIndex;
+    }
 
     // Find the longest bounding-box axis
-    glm::vec3 extent = rootNode->bbox.max - rootNode->bbox.min;
+    glm::vec3 extent = bboxMax - bboxMin;
 
     int axis = 0;
     if (extent.y > extent.x)
@@ -147,52 +138,28 @@ void BVH::splitBVH(BVHNode *rootNode, int depth)
         axis = 2;
 
     // Sort triangles by centroid along the selected axis
-    auto centroid = [axis](Triangle *t)
+    auto centroid = [axis](Triangle& t)
     {
-        return (t->vertices[0][axis] + t->vertices[1][axis] + t->vertices[2][axis]) / 3.0f;
+        return (t.vertices[0][axis] + t.vertices[1][axis] + t.vertices[2][axis]) / 3.0f;
     };
 
     std::sort(
-        rootNode->triangles.begin(),
-        rootNode->triangles.end(),
-        [&](Triangle *a, Triangle *b)
+        triangles.begin() + start,
+        triangles.begin() + end,
+        [&](Triangle& a, Triangle& b)
         {
             return centroid(a) < centroid(b);
         }
     );
 
     // Split at the median
-    size_t mid = rootNode->triangles.size() / 2;
+    size_t mid = start + count / 2;
 
-    if (mid == 0 || mid == rootNode->triangles.size())
-        return;
+    int left = splitBVH(start, mid, depth - 1);
+    int right = splitBVH(mid, end, depth - 1);
 
-    rootNode->leftChild = new BVHNode();
-    rootNode->rightChild = new BVHNode();
+    nodes[lastNodeIndex].leftChildIndex = left;
+    nodes[lastNodeIndex].rightChildIndex = right;
 
-    rootNode->leftChild->triangles.assign(
-        rootNode->triangles.begin(),
-        rootNode->triangles.begin() + mid
-    );
-
-    rootNode->rightChild->triangles.assign(
-        rootNode->triangles.begin() + mid,
-        rootNode->triangles.end()
-    );
-
-    // Internal nodes no longer need their triangle list
-    rootNode->triangles.clear();
-
-    // Recursively build children
-    splitBVH(rootNode->leftChild, depth - 1);
-    splitBVH(rootNode->rightChild, depth - 1);
-}
-
-void BVH::deleteTree(BVHNode *node)
-{
-    if (!node) return;
-
-    deleteTree(node->leftChild);
-    deleteTree(node->rightChild);
-    delete node;
+    return lastNodeIndex;    
 }

@@ -208,24 +208,13 @@ Mesh::Mesh(const std::string& mesh_file, Transform transform) : transform(transf
                     hasUV = false;
             }
 
-            if (hasNormals && hasUV)
-            {
-                triangles.emplace_back(
-                    vertices,
-                    normals,
-                    uvs,
-                    hasNormals,
-                    hasUV
-                );
-            }
-            else
-            {
-                triangles.emplace_back(
-                    vertices[0],
-                    vertices[1],
-                    vertices[2]
-                );
-            }
+            triangles.emplace_back(
+                vertices,
+                normals,
+                uvs,
+                hasNormals,
+                hasUV
+            );
         }
     }
 

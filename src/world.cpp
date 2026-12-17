@@ -15,7 +15,7 @@ World::World()
     float ar = 9/16.0f;
     float f = 1.0f;
     // skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr");
-    skybox.setTexture(glm::vec3(0.678f, 0.847f, 0.902f));
+    skybox.setTexture(glm::vec3(0));
     cam = Camera(f, ar, 80, 512);
 
        materials.clear();
@@ -76,5 +76,13 @@ World::World()
 
     // Emissive light sphere
     addSphere(glm::vec3(0.0f, 5.0f, -2.0f), 0.7f, 6);
-    
+
+    glm::vec3 pos1{0, 0.5, 0};
+    glm::vec3 rot1{0};
+    glm::vec3 scale1{1};
+    Transform trans(pos1, rot1, scale1);
+
+    auto mesh = std::make_shared<Mesh>("models/Dragon_80K.obj", trans);
+    mesh->materialID = 4;
+    entities.push_back(mesh);
 }

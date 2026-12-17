@@ -8,6 +8,13 @@ class ComputeBuffer
 public:
     ComputeBuffer() = default;
 
+    // init with data
+    void init(void* ptr, size_t size, GLenum usage = GL_DYNAMIC_DRAW)
+    {
+        init(size, usage);
+        setData(ptr, size);
+    }
+
     void init(size_t size, GLenum usage = GL_DYNAMIC_DRAW)
     {   
         buffer_size = size;

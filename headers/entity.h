@@ -64,16 +64,14 @@ public:
 class Mesh : public Entity {
 public:
     Transform transform;
+    std::vector<Triangle> triangles;
+    std::unique_ptr<BVH> bvh;
 
     ~Mesh() override;
     Mesh(std::vector<Triangle> triangles, Transform transform = Transform{});
     Mesh(const std::string& mesh_file, Transform transform = Transform{});
 
     bool ray_hit(ray& r, hitInfo& hit) override;
-
-private:
-    std::vector<Triangle> triangles;
-    std::unique_ptr<BVH> bvh;
 
     bool useBVH = true;
     int bvhDepth = 64;

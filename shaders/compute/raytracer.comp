@@ -5,18 +5,39 @@ layout(local_size_x = 16, local_size_y = 16) in;
 // constants
 const float PI = 3.14159265358979323846;
 const float INF = 1e30;
+const float EPSILON = 1e-7;
 
 // structs
 struct Ray
 {
-    vec3 dir;
     vec3 orig;
+    vec3 dir;
 };
 
 struct Sphere
 {
     vec4 centerRadius;
     uvec4 data; // x = materialID
+};
+
+struct Triangle
+{
+    vec4 vertices[3];
+    vec4 normals[3]; // xyz = normal, w = hasNormals (0 or 1)
+    vec4 uvs[3];
+};
+
+struct MeshInfo
+{
+    ivec4 data;
+    mat4 model;
+    mat4 invModel;
+};
+
+struct BVHNode
+{
+    vec4 min, max;
+    ivec4 data;
 };
 
 struct Material
@@ -50,11 +71,23 @@ layout(std430, binding = 1) buffer accumBuffer {
     vec4 accumPixels[];
 };
 
-layout(std430, binding = 2) buffer objectBuffer {
+layout(std430, binding = 2) readonly buffer sphereBuffer {
     Sphere spheres[];
 };
 
-layout(std430, binding = 3) buffer materialBuffer {
+layout(std430, binding = 3) readonly buffer meshBuffer {
+    MeshInfo meshes[];
+};
+
+layout(std430, binding = 4) readonly buffer bvhBuffer {
+    BVHNode nodes[];
+};
+
+layout(std430, binding = 5) readonly buffer triangleBuffer {
+    Triangle triangles[];
+};
+
+layout(std430, binding = 6) readonly buffer materialBuffer {
     Material materials[];
 };
 
@@ -93,6 +126,15 @@ vec3 randomVec3(inout uint seed)
     return vec3(random(seed), random(seed), random(seed));
 }
 
+vec3 sphericalRand(inout uint seed)
+{
+    float z = 2.0 * random(seed) - 1.0;
+    float phi = 2.0 * PI * random(seed);
+
+    float r = sqrt(1.0 - z * z);
+    return vec3(r * cos(phi), r * sin(phi), z);
+}
+
 Ray getRay(ivec2 pixel, inout uint seed) 
 {
     float xoffset = 0.0;
@@ -120,12 +162,13 @@ Ray getRay(ivec2 pixel, inout uint seed)
 void scatter(inout hitInfo hit, Material mat, inout uint seed)
 {
     vec3 orig = hit.hitPoint + 0.01 * hit.hitNormal;
-    vec3 diffuseDir = normalize(randomVec3(seed) + hit.hitNormal);
+    vec3 diffuseDir = sphericalRand(seed) + hit.hitNormal;
     vec3 specularDir = reflect(hit.r_in.dir, hit.hitNormal);
-    vec3 outDir = normalize(mix(specularDir, diffuseDir, mat.metallicRoughness.g));
-
-    hit.r_out.orig = orig;
-    hit.r_out.dir = outDir;
+    float roughness = mat.metallicRoughness.g;
+    vec3 outDir = normalize(mix(specularDir, diffuseDir, roughness));
+    
+    hit.r_out = Ray(orig, outDir);
+    hit.closest_t = INF;
 }
 
 bool RaySphere(Ray r, Sphere s, inout hitInfo hit)
@@ -172,10 +215,188 @@ bool RaySphere(Ray r, Sphere s, inout hitInfo hit)
     return false;
 }
 
+bool RayTriangle(Ray ray, Triangle tri, inout hitInfo hit)
+{
+    vec3 v0 = tri.vertices[0].xyz;
+    vec3 v1 = tri.vertices[1].xyz;
+    vec3 v2 = tri.vertices[2].xyz;
+
+    vec3 edge1 = v1 - v0;
+    vec3 edge2 = v2 - v0;
+
+    vec3 h = cross(ray.dir, edge2);
+    float det = dot(edge1, h);
+
+    // Ray is parallel to triangle
+    if (abs(det) < EPSILON)
+        return false;
+
+    float f = 1.0 / det;
+    
+    vec3 s = ray.orig - v0;
+    float u = f * dot(s, h);
+
+    if (u < -EPSILON || u - 1.0 > EPSILON)
+        return false;
+
+     vec3 q = cross(s, edge1);
+    float v = f * dot(ray.dir, q);
+
+    if (v < -EPSILON || u + v - 1.0 > EPSILON)
+        return false;
+
+    float t = f * dot(edge2, q);
+
+    if (t <= EPSILON || t >= hit.closest_t)
+        return false;
+
+    // Update hit information
+    hit.closest_t = t;
+    hit.hitPoint = ray.orig + t * ray.dir;
+
+    bool hasVertexNormals = bool(tri.normals[0].w);
+
+    if (hasVertexNormals)
+    {
+        hit.hitNormal = (1.0 - u - v) * tri.normals[0].xyz +
+                u * tri.normals[1].xyz +
+                v * tri.normals[2].xyz;
+    }
+    else 
+    {
+        vec3 faceNormal = normalize(cross(edge1, edge2));
+        hit.hitNormal = faceNormal;
+    }
+
+    hit.uv = (1.0 - u - v) * tri.uvs[0].xy +
+            u * tri.uvs[1].xy +
+            v * tri.uvs[2].xy;
+
+    return true;
+}
+
+bool RayAABB(Ray ray, vec3 bmin, vec3 bmax, inout hitInfo hit)
+{
+    vec3 invDir = vec3(
+        ray.dir.x == 0.0 ? 1.0 / 0.0 : 1.0 / ray.dir.x,
+        ray.dir.y == 0.0 ? 1.0 / 0.0 : 1.0 / ray.dir.y,
+        ray.dir.z == 0.0 ? 1.0 / 0.0 : 1.0 / ray.dir.z
+    );
+
+    vec3 t1 = (bmin - ray.orig) * invDir;
+    vec3 t2 = (bmax - ray.orig) * invDir;
+
+    vec3 tNear = min(t1, t2);
+    vec3 tFar  = max(t1, t2);
+
+    float tmin = max(max(tNear.x, tNear.y), tNear.z);
+    float tmax = min(min(tFar.x, tFar.y), tFar.z);
+
+    bool hitAnything = (tmin <= tmax) && (tmax > 0.0);
+
+    if (hitAnything)
+        hit.closest_t = max(tmin, 0.0);
+
+    return hitAnything;
+}
+
+bool traceBVH(Ray ray, MeshInfo mesh, inout hitInfo hit)
+{
+    int stack[64];
+    int stackSize = 0;
+
+    // Start at this mesh's BVH root
+    stack[stackSize++] = int(mesh.data.w);
+
+    bool hitAnything = false;
+
+    while (stackSize > 0)
+    {
+        int nodeIndex = stack[--stackSize];
+        BVHNode node = nodes[nodeIndex];    
+
+        // Test bounding box
+        hitInfo boxHit = hit;
+
+        if (!RayAABB(ray, node.min.xyz, node.max.xyz, boxHit))
+            continue;
+
+        if (boxHit.closest_t > hit.closest_t)
+            continue;
+
+        // Leaf node
+        if (node.data.x == -1 && node.data.y == -1)
+        {
+            int firstTriangle = node.data.z;
+            int triangleCount = node.data.w;
+
+            for (int i = 0; i < triangleCount; i++)
+            {
+                int triangleIndex = firstTriangle + i;
+
+                if (RayTriangle(ray, triangles[triangleIndex], hit))
+                {
+                    hitAnything = true;
+                }
+            }
+        }
+        else
+        {
+            // Internal node
+            stack[stackSize++] = node.data.x;
+            stack[stackSize++] = node.data.y;
+        }
+    }
+    return hitAnything;
+}
+
+bool RayMesh(Ray r, MeshInfo mesh, inout hitInfo hit)
+{
+    int startIndex = mesh.data.x;
+    int triCount = mesh.data.y;
+    int matId = mesh.data.z;
+    int bvhIndex = mesh.data.w;
+
+    bool hitAnything = false;
+
+    Ray localRay;
+    localRay.orig = vec3(mesh.invModel * vec4(r.orig, 1.0));
+    localRay.dir = vec3(mesh.invModel * vec4(r.dir, 0.0));
+
+    // no bvh, loop over all tri's
+    if (bvhIndex == -1)
+    {
+        for (int j = startIndex; j < startIndex + triCount; j++)
+        {
+            if (RayTriangle(localRay, triangles[j], hit))
+            {
+                hit.materialID = matId;
+                hitAnything = true;
+            }
+        }
+    }
+    else 
+    {
+        if (traceBVH(localRay, mesh, hit)) 
+        {
+            hitAnything = true;
+        }
+    }
+
+    
+    if (hitAnything)
+    {
+        hit.materialID = matId;
+        hit.hitPoint = vec3(mesh.model * vec4(hit.hitPoint, 1.0));
+        hit.hitNormal = normalize(transpose(mat3(mesh.invModel)) * hit.hitNormal);
+    }
+
+    return hitAnything;
+}
+
 bool traceRay(Ray r, inout hitInfo hit)
 {   
     bool hitAnything = false;
-    hit.closest_t = INF;
 
     for (int i = 0; i < spheres.length(); i++)
     {
@@ -183,36 +404,46 @@ bool traceRay(Ray r, inout hitInfo hit)
             hitAnything = true;
     }
 
+    for (int i = 0; i < meshes.length(); i++)
+    {
+        if (RayMesh(r, meshes[i], hit))
+        {
+            hitAnything = true;
+        }
+    }
+    
     return hitAnything;
 }
 
 vec3 tracePath(Ray ray, int maxBounces, inout uint seed)
 {
-    vec3 inLight = vec3(0.0);
+    vec3 inLight = vec3(0);
 
     hitInfo hit;
+    hit.closest_t = INF;
+    hit.r_in = ray;
     hit.rayColor = vec3(1.0);
 
     for (int bounce = 0; bounce < maxBounces; bounce++)
     {
-        hit.r_in = ray;
-
-        if (!traceRay(ray, hit))
+        if (!traceRay(hit.r_in, hit))
         {
-            inLight += vec3(0.678f, 0.847f, 0.902f) * hit.rayColor;
-            break;
+            inLight += vec3(0.05) * hit.rayColor;
+            return inLight;
         }
+        // return hit.hitNormal * 0.5 + 0.5;
 
         Material mat = materials[hit.materialID];
-
-        inLight += mat.emission.rgb * hit.rayColor;
-        hit.rayColor *= mat.baseColor.rgb;
-
+        vec3 albedo = mat.baseColor.rgb;
+        vec3 emission = mat.emission.rgb;
         scatter(hit, mat, seed);
 
-        ray = hit.r_out;
-    }
+        inLight += emission * hit.rayColor;
+        hit.rayColor *= albedo;
 
+        // after scatter
+        hit.r_in = hit.r_out;
+    }
     return inLight;
 }
 
@@ -226,10 +457,11 @@ void main()
     {
         uint seed = uint(pixel.x)
               + uint(pixel.y) * uint(u_Width)
-              + uint(u_SampleCount) * 719393u;
+              + uint(u_SampleCount) * 719393u
+            + uint(i) * 1234567u;
 
         Ray ray = getRay(pixel, seed);
-        pixelColor = tracePath(ray, u_MaxBounces, seed);
+        pixelColor += tracePath(ray, u_MaxBounces, seed);
     }
 
     pixelColor /= float(u_NumSamples);

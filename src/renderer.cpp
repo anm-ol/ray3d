@@ -119,9 +119,11 @@ void renderer::render()
         glfwSwapBuffers(window);
         glfwPollEvents();    
     }
-    
+
+    glfwDestroyWindow(window);
     glfwTerminate();
 }
+
 void renderer::processInput()
 {   
     auto cameraPos = world.cam.position;
