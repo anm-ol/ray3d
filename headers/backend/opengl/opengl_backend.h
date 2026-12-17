@@ -36,17 +36,17 @@ public:
 
     void loadScene()
     {   
-        auto sceneData = parseScene(scene);
+        g_scene = parseScene(scene);
 
         // setup buffers
-        sphereBuffer.init(sceneData.spheres.data(), sceneData.spheres.size() * sizeof(gpu_Sphere));
-        meshBuffer.init(sceneData.meshes.data(), sceneData.meshes.size() * sizeof(gpu_Mesh));
-        bvhBuffer.init(sceneData.bvhNodes.data(), sceneData.bvhNodes.size() * sizeof(gpu_BVHNode));
-        triangleBuffer.init(sceneData.triangles.data(), sceneData.triangles.size() * sizeof(gpu_Triangle));
-        materialBuffer.init(sceneData.materials.data(), sceneData.materials.size() * sizeof(gpu_Material));
+        sphereBuffer.init(g_scene.spheres.data(), g_scene.spheres.size() * sizeof(gpu_Sphere));
+        meshBuffer.init(g_scene.meshes.data(), g_scene.meshes.size() * sizeof(gpu_Mesh));
+        bvhBuffer.init(g_scene.bvhNodes.data(), g_scene.bvhNodes.size() * sizeof(gpu_BVHNode));
+        triangleBuffer.init(g_scene.triangles.data(), g_scene.triangles.size() * sizeof(gpu_Triangle));
+        materialBuffer.init(g_scene.materials.data(), g_scene.materials.size() * sizeof(gpu_Material));
 
         // upload textures
-        textureRegister.upload(sceneData.textures);
+        textureRegister.upload(g_scene.textures);
     }
 
     void render(bool accumulate) override
@@ -60,7 +60,6 @@ public:
         shader.use();
 
         // set uniforms
-        // shader.setInt("", scene.)
         shader.setBool("u_Antialiasing", scene.cam.antialiasing);
         shader.setVec3f("u_CameraPosition", scene.cam.position);
         shader.setVec3f("u_FocalCenter", scene.cam.focal_center);
@@ -73,6 +72,10 @@ public:
 
         shader.setInt("u_MaxBounces", scene.max_bounces);
         shader.setInt("u_NumSamples", scene.num_samples);
+
+        shader.setInt("u_SkyboxTextureId", g_scene.skyBoxTextureId);
+        shader.setVec3f("u_SkyboxColor", scene.skybox.envLight);
+        shader.setFloat("u_SkyboxRotation", scene.skybox.getRotation());
 
         // bind buffers
         outputBuffer.bind(0);
@@ -174,7 +177,9 @@ private:
 
     TextureRegister textureRegister;
 
+    gpu_Scene g_scene;
     Scene& scene;
+
     int sampleCount = 0;
     const int LOCAL_SIZE = 16;
 

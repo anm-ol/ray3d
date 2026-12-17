@@ -11,7 +11,7 @@ Scene::Scene()
     float ar = 9/16.0f;
     float f = 1.0f;
     // skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr");
-    skybox.setTexture(glm::vec3(0));
+    // skybox.setTexture(glm::vec3(0));
     cam = Camera(f, ar, 80, 512);
 
        materials.clear();

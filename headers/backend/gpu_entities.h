@@ -75,7 +75,7 @@ inline int registerTexture(gpu_Scene& scene, Texture* texture)
     if (!texture || texture->isEmpty())
         return -1;
 
-    auto [it, inserted] = scene.textureMap.try_emplace(
+        auto [it, inserted] = scene.textureMap.try_emplace(
         texture,
         static_cast<int>(scene.textures.size())
     );
@@ -91,7 +91,8 @@ inline gpu_Scene parseScene(Scene& scene)
     gpu_Scene g_scene;
 
     for (const auto& entity : scene.entities)
-    {
+    {   
+        // pack spheres
         if (auto sphere = dynamic_cast<const Sphere*>(entity.get()))
         {
             gpu_Sphere g_sphere{};
@@ -100,6 +101,7 @@ inline gpu_Scene parseScene(Scene& scene)
             g_scene.spheres.push_back(g_sphere);
         }
 
+        // pack meshes
         else if (auto mesh = dynamic_cast<const Mesh*>(entity.get()))
         {
             uint32_t triangleBaseIdx = g_scene.triangles.size();
@@ -163,6 +165,7 @@ inline gpu_Scene parseScene(Scene& scene)
         }
     }
 
+    // pack materials
     for (const auto& material : scene.materials)
     {
         gpu_Material g_mat{};

@@ -102,7 +102,10 @@ layout(std430, binding = 6) readonly buffer materialBuffer {
 };
 
 // uniforms
-uniform int u_skyBoxTextureId;
+uniform int u_SkyboxTextureId;
+uniform vec3 u_SkyboxColor;
+uniform float u_SkyboxRotation;
+
 uniform bool u_Antialiasing;
 uniform vec3 u_CameraPosition;
 uniform vec3 u_FocalCenter;
@@ -115,7 +118,6 @@ uniform int u_SampleCount;
 
 uniform int u_MaxBounces;
 uniform int u_NumSamples;
-
 
 // helper material functions 
 vec3 getBaseColor(Material mat, vec2 uv)
@@ -140,9 +142,15 @@ float getRoughness(Material mat, vec2 uv)
     return roughness;
 }
 
-float getMetallic(Material mat)
+float getMetallic(Material mat, vec2 uv)
 {
-    return mat.metallicRoughness.z;
+    int textureId = mat.textureIDs.z;
+    float metallic = mat.metallicRoughness.z;
+
+    if (textureId != -1)
+        metallic *= texture(textures[textureId], uv).r;
+    
+    return metallic;
 }
 
 vec3 getEmission(Material mat, vec2 uv)
@@ -157,6 +165,29 @@ vec3 getEmission(Material mat, vec2 uv)
         emission *= texture(textures[textureId], uv).rgb;
 
     return emission;
+}
+
+vec2 directionToUV(vec3 dir)
+{
+    dir = normalize(dir);
+
+    float u = atan(dir.z, dir.x) / (2.0 * PI) + 0.5;
+    float v = asin(clamp(dir.y, -1.0, 1.0)) / PI + 0.5;
+
+    return vec2(u, v);
+}
+
+vec3 sampleSkybox(vec3 dir)
+{
+    if (u_SkyboxTextureId == -1)
+        return u_SkyboxColor;
+
+    float c = cos(u_SkyboxRotation);
+    float s = sin(u_SkyboxRotation);
+    dir.xz = mat2(c, -s, s, c) * dir.xz;
+
+    vec2 uv = directionToUV(dir);
+    return texture(textures[u_SkyboxTextureId], uv).rgb;
 }
 
 uint hash(uint x)
@@ -483,7 +514,7 @@ vec3 tracePath(Ray ray, int maxBounces, inout uint seed)
     {
         if (!traceRay(hit.r_in, hit))
         {
-            inLight += vec3(0.05) * hit.rayColor;
+            inLight += sampleSkybox(hit.r_in.dir) * hit.rayColor;
             return inLight;
         }
         // return hit.hitNormal * 0.5 + 0.5;

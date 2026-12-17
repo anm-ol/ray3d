@@ -106,8 +106,8 @@ int main()
     Scene scene = Scene();
     setCornellBox(scene);
 
-    scene.max_bounces = 10;
-    scene.num_samples = 10;
+    scene.max_bounces = 3;
+    scene.num_samples = 1;
 
     renderer renderer(scene, Backend::opengl, 800, 600);
     renderer.render();
