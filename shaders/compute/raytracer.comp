@@ -29,16 +29,55 @@ struct hitInfo
     uint materialID;
 };
 
+
+// gpu_Sphere
+    // data.x = matID
+
+// gpu_Triangle
+    // xyz = normal 
+    // w = hasNormals (0 or 1)
+
+// gpu_Mesh
+    // x = startIdx
+    // y = triangle count
+    // z = matID
+    // w = bvhRootIndex (-1 for no bvh)
+
+// gpu_BVHNode
+    // x = left child index
+    // y = right child index
+    // z = first triangle index (global)
+    // w = triangle count
+
+// gpu_Material
+
+    // baseColor
+        // xyz = baseColor
+    
+    // emission
+        // xyz = emission
+        // w = strength 
+
+    // metallicRoughness
+        // y = roughness
+        // z = metallic
+
+    // textureIDs
+        // x = baseColor
+        // y = roughness
+        // z = metallic
+        // w = emissive
+
 struct Sphere
 {
     vec4 centerRadius;
-    uvec4 data; // x = materialID
+    ivec4 data;
 };
 
 struct Triangle
 {
     vec4 vertices[3];
-    vec4 normals[3]; // xyz = normal, w = hasNormals (0 or 1)
+    vec4 normals[3];
     vec4 uvs[3];
 };
 
@@ -57,15 +96,10 @@ struct BVHNode
 
 struct Material
 {
-    vec4 baseColor; // xyz = baseColor
-    vec4 emission;  // xyz = emission, w = strength 
-    vec4 metallicRoughness; // y = roughness, z = metallic
-
+    vec4 baseColor; 
+    vec4 emission;  
+    vec4 metallicRoughness;
     ivec4 textureIDs;
-    // x = baseColor
-    // y = roughness
-    // z = metallic
-    // w = emissive
 };
 
 // textures

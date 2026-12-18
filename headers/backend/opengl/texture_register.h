@@ -6,13 +6,46 @@
     class TextureRegister
     {
     public:
-        void upload(const std::vector<Texture*>& textures)
+
+        // register mutltiple textures
+        std::vector<int> registerTextures(std::vector<Texture*>& textures) 
+        {   
+            std::vector<int> indices;
+            indices.reserve(textures.size());
+
+            for (Texture* texture : textures)
+            {
+                indices.push_back(registerTexture(texture));
+            }
+            return indices;
+        }
+        
+        int registerTexture(Texture* texture) 
         {
-            for (const auto* texture : textures)
-                addTexture(*texture);
+            if (!texture || texture->isEmpty())
+                return -1;
+
+            auto iterator = std::find(textures.begin(), textures.end(), texture);
+
+            // texture already registered, return idxx
+            if (iterator != textures.end())
+            {
+                return static_cast<int>(iterator - textures.begin());
+            }
+
+            // not found, register texture
+            textures.push_back(texture);
+            return static_cast<int>(textures.size() - 1);
         }
 
-        int addTexture(const Texture& texture)
+        // upload all registered textures to the gpu
+        void uploadTextures()
+        {
+            for (const auto* texture : textures)
+                uploadTexture(*texture);
+        }
+
+        int uploadTexture(const Texture& texture)
         {   
             GLuint handle_id;
             glGenTextures(1, &handle_id);
@@ -31,20 +64,12 @@
             return static_cast<int>(texture_handles.size() - 1);
         }
 
-        void bind(int index)
-        {
-            if (index < 0 || index > texture_handles.size()) 
-                return;
-                
-            glActiveTexture(GL_TEXTURE0 + index);
-            glBindTexture(GL_TEXTURE_2D, texture_handles[index]);
-        }
-
         void bindAll()
         {
-            for (int i = 0; i < texture_handles.size(); i++)
+            for (int index = 0; index < texture_handles.size(); index++)
             {
-                bind(i);
+                glActiveTexture(GL_TEXTURE0 + index);
+                glBindTexture(GL_TEXTURE_2D, texture_handles[index]);
             }
         }
 
@@ -55,7 +80,7 @@
             texture_handles.clear();
         }
 
-
     private:
-        std::vector<GLuint> texture_handles;
+        std::vector<GLuint> texture_handles; // opengl texture handles
+        std::vector<Texture*> textures;
     };

@@ -54,8 +54,8 @@ void setCornellBox(Scene& scene)
 {
     scene.entities.clear();
     scene.materials.clear();
-    scene.skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr"); // nothing outside the box emits light
-    // scene.skybox.setTexture(glm::vec3(0));
+    // scene.skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr"); // nothing outside the box emits light
+    scene.skybox.setTexture(glm::vec3(0));
 
     // Square image and a narrow FOV so the open front of the room fills the frame.
     scene.cam = Camera(1.0f, 1.0f, 40.0f, 512);

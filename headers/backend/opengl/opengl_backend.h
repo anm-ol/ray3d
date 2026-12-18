@@ -4,8 +4,8 @@
 #include "backend/render_backend.h"
 #include "backend/opengl/compute_buffer.h"
 #include "backend/opengl/compute_shader.h"
-#include "backend/gpu_entities.h"
 #include "backend/opengl/texture_register.h"
+#include "backend/gpu_entities.h"
 
 class OpenGLBackend : public RenderBackend 
 {
@@ -36,7 +36,7 @@ public:
 
     void loadScene()
     {   
-        g_scene = parseScene(scene);
+        g_scene = parseScene(scene, textureRegister);
 
         // setup buffers
         sphereBuffer.init(g_scene.spheres.data(), g_scene.spheres.size() * sizeof(gpu_Sphere));
@@ -46,7 +46,7 @@ public:
         materialBuffer.init(g_scene.materials.data(), g_scene.materials.size() * sizeof(gpu_Material));
 
         // upload textures
-        textureRegister.upload(g_scene.textures);
+        textureRegister.uploadTextures();
     }
 
     void render(bool accumulate) override
