@@ -4,7 +4,8 @@
 #include <vector>
 #include <stack>
 #include <limits>
-#include "ray.h"
+
+#include "core/ray.h"
 
 class Triangle;
 

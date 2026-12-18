@@ -1,11 +1,8 @@
-#include "entity.h"
-#include "bvh.h"
-#include <iostream>
-#include <glm/gtc/random.hpp>
-#include <glm/gtc/matrix_transform.hpp>
+#include "core/entity.h"
+#include "core/bvh.h"
+
 #define TINYOBJLOADER_IMPLEMENTATION
 #include "tiny_obj_loader.h"
-
 
 
 Sphere::Sphere(glm::vec3 c, float r): radius(r)

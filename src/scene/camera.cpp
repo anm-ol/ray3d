@@ -1,8 +1,4 @@
-#include <glm/glm.hpp>
-#include <glm/gtc/random.hpp>
-#include <numbers>
-#include "camera.h"
-#include <iostream>
+#include "scene/camera.h"
 
 #define PI 3.14159
 

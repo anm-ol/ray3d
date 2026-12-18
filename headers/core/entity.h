@@ -3,9 +3,14 @@
 #include <vector>
 #include <string>
 #include <memory>
+#include <iostream>
+
 #include <glm/glm.hpp>
-#include "ray.h"
-#include "material.h"
+#include <glm/gtc/random.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
+#include "core/ray.h"
+#include "core/material.h"
 
 class BVH;
 

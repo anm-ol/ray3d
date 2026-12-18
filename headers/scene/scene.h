@@ -2,10 +2,15 @@
 
 #include <vector>
 #include <memory>
-#include "entity.h"
-#include "camera.h"
-#include "skybox.h"
-#include "texture.h"
+#include <random>
+
+#define GLM_ENABLE_EXPERIMENTAL
+#include <glm/gtx/string_cast.hpp>
+
+#include "core/entity.h"
+#include "core/texture.h"
+#include "scene/camera.h"
+#include "scene/skybox.h"
 
 class Scene
 {

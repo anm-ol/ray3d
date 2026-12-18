@@ -3,8 +3,8 @@
 #include <GLFW/glfw3.h>
 #include <glm/gtc/matrix_transform.hpp>
 
-#include "renderer.h"
-#include "scene.h"
+#include "rendering/renderer.h"
+#include "scene/scene.h"
 
 // Adds the quad a,b,c,d as two triangles. List the corners counter-clockwise as
 // seen from the side the surface should face: Triangle's normal is

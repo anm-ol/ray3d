@@ -1,7 +1,10 @@
 #pragma once
+
+#include <glm/gtc/random.hpp>
 #include <glm/glm.hpp>
 #include <vector>
-#include "ray.h"
+
+#include "core/ray.h"
 
 class Camera
 {

@@ -28,17 +28,14 @@ FetchContent_MakeAvailable(glm)
 
 add_executable(ray3d)
 
+
+file(GLOB_RECURSE RAY3D_SRC CONFIGURE_DEPENDS
+    src/*.cpp
+)
+
 target_sources(ray3d
     PRIVATE
-        src/main.cpp
-        src/renderer.cpp
-        src/scene.cpp
-        src/entity.cpp
-        src/camera.cpp
-        src/ray.cpp
-        src/skybox.cpp
-        src/texture.cpp
-        src/bvh.cpp
+        ${RAY3D_SRC}
         third_party/glad/src/glad.c
 )
 

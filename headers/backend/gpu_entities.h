@@ -4,12 +4,11 @@
 #include <unordered_map>
 #include <vector>
 
-#include "scene.h"
-#include "bvh.h"
+#include "scene/scene.h"
+#include "core/bvh.h"
 
 
 // struct defintions for the gpu
-
 struct gpu_Sphere 
 {
     glm::vec4 centerRadius;

@@ -1,5 +1,5 @@
-#include "bvh.h"
-#include "entity.h"
+#include "core/bvh.h"
+#include "core/entity.h"
 
 bool AABB::ray_hit(ray &ray, hitInfo &hit)
 {

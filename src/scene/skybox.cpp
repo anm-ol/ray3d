@@ -1,5 +1,5 @@
-#include "skybox.h"
-#include <cmath>
+#include "scene/skybox.h"
+
 #define PI 3.14159f
 
 Skybox::Skybox()

@@ -1,6 +1,9 @@
 #pragma once
+
 #include <glm/glm.hpp>
-#include "texture.h"
+#include <cmath>
+
+#include "core/texture.h"
 
 class Skybox {
 public:

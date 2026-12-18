@@ -1,11 +1,4 @@
-#include "renderer.h"
-
-#include <chrono>
-#include <filesystem>
-#include <iostream>
-#include <filesystem>
-#include <chrono>
-// #include <vector>
+#include "rendering/renderer.h"
 
 renderer::renderer(Scene& scene, Backend type, int width, int height) 
 : scene(scene), width(width), height(height)
