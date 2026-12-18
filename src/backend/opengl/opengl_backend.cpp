@@ -2,7 +2,7 @@
 
 #include <iostream>
 
-OpenGLBackend::OpenGLBackend(Scene& scene) : scene(scene) 
+OpenGLBackend::OpenGLBackend(Scene& scene, RenderConfig& config) : RenderBackend(scene, config)
 {   
     // init render query (gpu profiling)
     initQuery();
@@ -59,16 +59,16 @@ void OpenGLBackend::render(bool accumulate)
 
     shader.setInt("u_Width", scene.cam.image_width);
     shader.setInt("u_Height", scene.cam.image_height);
-    shader.setInt("u_SampleCount", sampleCount);
 
-    shader.setInt("u_MaxBounces", scene.max_bounces);
-    shader.setInt("u_NumSamples", scene.num_samples);
+    shader.setInt("u_SampleCount", sampleCount);
+    shader.setInt("u_MaxBounces", config.max_bounces);
+    shader.setInt("u_NumSamples", config.num_samples);
 
     shader.setInt("u_SkyboxTextureId", g_scene.skyBoxTextureId);
     shader.setVec3f("u_SkyboxColor", scene.skybox.envLight);
     shader.setFloat("u_SkyboxRotation", scene.skybox.getRotation());
 
-    shader.setInt("u_DebugMode", 0);
+    shader.setInt("u_DebugMode", static_cast<int>(config.debug_mode));
 
     // bind buffers
     outputBuffer.bind(0);
@@ -148,8 +148,7 @@ void OpenGLBackend::retrieveQuery()
             GLuint64 elapsed = 0;
             glGetQueryObjectui64v(renderQuery, GL_QUERY_RESULT, &elapsed);
 
-            std::cout << "GPU render time: "
-                    << elapsed / 1e6 << " ms\n";
+            config.currGpuFrameTime = elapsed / 1e6;
             query_pending = false;
         }
     }

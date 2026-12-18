@@ -2,7 +2,7 @@
 
 #include "backend/cpu/cpu_backend.h"
 
-CPUBackend::CPUBackend(Scene &scene) : scene(scene)
+CPUBackend::CPUBackend(Scene &scene, RenderConfig& config) : RenderBackend(scene, config)
 {
     reset();
 }
@@ -19,10 +19,10 @@ void CPUBackend::render(bool accumulate)
             int i = heightIndex * cam.image_width + widthIndex;
             ray r = cam.getRay(widthIndex, heightIndex);
             glm::vec4 pixelColor = glm::vec4(0);
-            for(int j=0; j<scene.num_samples; j++)
-                pixelColor += glm::vec4(trace(r, scene.max_bounces), 1.0);
+            for(int j=0; j< config.num_samples; j++)
+                pixelColor += glm::vec4(trace(r, config.max_bounces), 1.0);
 
-            pixelColor /= float(scene.num_samples);
+            pixelColor /= float(config.num_samples);
             pixelColor.w = 1.0;
 
             if (accumulate)
@@ -96,6 +96,23 @@ bool CPUBackend::ray_hit(ray& r, hitInfo& hit, uint32_t& entityID)
         glm::vec3 albedo = material.getBaseColor(hit.uv);
         glm::vec3 emission = material.getEmission(hit.uv);
         material.scatter(hit);
+
+        if (config.debug_mode == DebugMode::normals)
+            return hit.hitNormal * 0.5f + 0.5f;
+        if (config.debug_mode == DebugMode::albedo)
+            return albedo;
+        if (config.debug_mode == DebugMode::uv)
+            return glm::vec3(hit.uv, 0);
+        if (config.debug_mode == DebugMode::depth)
+            return glm::vec3(1.0 / (1.0 + hit.closest_t));
+        if (config.debug_mode == DebugMode::box_tests)
+            return glm::vec3(0);
+        if (config.debug_mode == DebugMode::triangle_tests)
+            return glm::vec3(0);
+        if (config.debug_mode == DebugMode::combined_tests)
+        {
+            return glm::vec3(0);
+        }
 
         inLight += emission * hit.rayColor;
         hit.rayColor *= albedo;

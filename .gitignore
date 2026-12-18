@@ -5,6 +5,7 @@ build-debug/
 assets/
 .vscode
 models/
+imgui.ini
 
 # Local image assets.
 /assets/

@@ -14,6 +14,9 @@
 #include "backend/opengl/opengl_backend.h"
 #include "scene/scene.h"
 
+// forward declare gui
+class GUI;
+
 class renderer
 {
 public:
@@ -34,17 +37,17 @@ public:
     1.0f, 1.0f, 0.0f    
     };
 
-
     GLFWwindow* window;
     Shader shader;
 
     Scene& scene;
 
     std::unique_ptr<RenderBackend> renderBackend;
+    RenderConfig config;
 
     ~renderer();
     
-    renderer(Scene& scene, Backend type, int width, int height);
+    renderer(Scene& scene, RenderConfig config);
     void init_window();
     void render();
     void setupFrame();
@@ -52,6 +55,13 @@ public:
     void updateFrame(const std::vector<glm::vec4>& pixels);
 
     void processInput();
+
+    void setBackend(Backend type);
+
+    void reset();
+
+private:
+    std::unique_ptr<GUI> m_gui;  
 };
 
 void mouseCallback(GLFWwindow* window, double xpos, double ypos);

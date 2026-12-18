@@ -164,6 +164,7 @@ uniform int u_NumSamples;
 uniform int u_DebugMode; // debugging
 
 // DEBUG MODES
+    // 0 -> None
     // 1 -> normals
     // 2 -> albedo
     // 3 -> uvs

@@ -17,9 +17,7 @@ class Scene
 public:
     std::vector<std::shared_ptr<Entity>> entities;
     std::vector<Material> materials;
-
-    int num_samples, max_bounces;
-
+    
     Camera cam;
     Skybox skybox;
     

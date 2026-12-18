@@ -1,11 +1,21 @@
 #include "rendering/renderer.h"
+#include "rendering/gui.h"
 
-renderer::renderer(Scene& scene, Backend type, int width, int height) 
-: scene(scene), width(width), height(height)
+
+renderer::renderer(Scene& scene, RenderConfig config) 
+: scene(scene), config(config)
 {
+    // init window size
+    height = config.init_width;
+    width = config.int_height;
+
+
     init_window();
     std::string shaderPath = std::filesystem::current_path().string() + "/shaders/";
 	shader = Shader(shaderPath + "vert.glsl", shaderPath + "frag.glsl");
+
+    // init gui layer
+    m_gui = std::make_unique<GUI>(scene, *this);
 
     texHeight = scene.cam.image_height;
     texWidth = scene.cam.image_width;
@@ -13,14 +23,7 @@ renderer::renderer(Scene& scene, Backend type, int width, int height)
     nrChannels = 4;
 
     // handle the backend
-    if (type == Backend::cpu)
-    {
-        renderBackend = std::make_unique<CPUBackend>(scene);
-    }
-    else if (type == Backend::opengl)
-    {
-        renderBackend = std::make_unique<OpenGLBackend>(scene);
-    }
+    setBackend(config.backendType);
 }
 
 void renderer::init_window()
@@ -104,7 +107,11 @@ void renderer::render()
 
         updateFrame(renderBackend->getPixels());
         auto t1 = std::chrono::high_resolution_clock::now();
-        std::cout << std::chrono::duration<float,std::milli>(t1-t0).count() << " ms\n";
+        config.currFrameTime = std::chrono::duration<float,std::milli>(t1-t0).count();
+
+        // update gui
+        m_gui->initFrame();
+        m_gui->renderUI();
 
         auto camPos = scene.cam.position;
         processInput();
@@ -159,6 +166,22 @@ void renderer::processInput()
         scene.cam.setPosition(newCamPosition);
 }
 
+void renderer::setBackend(Backend type)
+{   
+    if (type == Backend::cpu)
+        renderBackend = std::make_unique<CPUBackend>(scene, config);
+    else if (type == Backend::opengl)
+        renderBackend = std::make_unique<OpenGLBackend>(scene, config);
+
+    config.backendType = type;
+}
+
+void renderer::reset()
+{
+    accumulate = false;
+    renderBackend->reset();
+}
+
 void mouseCallback(GLFWwindow* window, double xpos, double ypos)
 {   
     static bool firstMouse = true;
@@ -188,9 +211,12 @@ void mouseCallback(GLFWwindow* window, double xpos, double ypos)
     camera.processCameraMovement(xoffset, yoffset);
 }
 
+
+
 renderer::~renderer() 
 {       
     renderBackend.reset();
+    m_gui->cleanup();
     
     glDeleteTextures(1, &texture);
     glDeleteVertexArrays(1, &VAO);

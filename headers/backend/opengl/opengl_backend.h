@@ -14,7 +14,7 @@
 class OpenGLBackend : public RenderBackend 
 {
 public:
-    OpenGLBackend(Scene& scene);
+    OpenGLBackend(Scene& scene, RenderConfig& config);
 
     void initBuffers();
     void loadScene();
@@ -43,9 +43,7 @@ private:
     TextureRegister textureRegister;
 
     gpu_Scene g_scene;
-    Scene& scene;
 
-    int sampleCount = 0;
     const int LOCAL_SIZE = 16;
 
     GLuint renderQuery = 0;

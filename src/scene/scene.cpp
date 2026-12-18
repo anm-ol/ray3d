@@ -75,14 +75,14 @@ Scene::Scene()
     Transform trans(pos1, rot1, scale1);
 
     Material mat{};
-    mat.baseColorTexture = std::make_shared<Texture>("models/scene/Base.png");
+    mat.baseColorTexture = std::make_shared<Texture>("assets/models/scene/Base.png");
     // mat.roughnessTexture = std::make_shared<Texture>("models/tool_cart_rough_1k.png");
-    mat.emissiveTexture = std::make_shared<Texture>("models/scene/emissiveMap1.png");
+    mat.emissiveTexture = std::make_shared<Texture>("assets/models/scene/emissiveMap1.png");
     mat.emissiveFactor = glm::vec3(0.7, 0, 0.2);
     mat.emissiveStrength = 100;
     materials.push_back(mat);
 
-    std::shared_ptr<Mesh> mesh2 = std::make_shared<Mesh>("models/scene/scene.obj", trans);
+    std::shared_ptr<Mesh> mesh2 = std::make_shared<Mesh>("assets/models/scene/scene.obj", trans);
     mesh2->materialID = 7;
     entities.push_back(mesh2);
 }

@@ -104,12 +104,13 @@ void setCornellBox(Scene& scene)
 int main()
 {
     Scene scene = Scene();
-    setCornellBox(scene);
+    // setCornellBox(scene);
 
-    scene.max_bounces = 3;
-    scene.num_samples = 1;
+    
+    RenderConfig config{};
+    config.backendType = Backend::opengl;
 
-    renderer renderer(scene, Backend::cpu, 800, 600);
+    renderer renderer(scene, config);
     renderer.render();
 
     return 0;
