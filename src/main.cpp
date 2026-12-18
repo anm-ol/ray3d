@@ -109,7 +109,7 @@ int main()
     scene.max_bounces = 3;
     scene.num_samples = 1;
 
-    renderer renderer(scene, Backend::opengl, 800, 600);
+    renderer renderer(scene, Backend::cpu, 800, 600);
     renderer.render();
 
     return 0;

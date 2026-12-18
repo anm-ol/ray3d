@@ -604,7 +604,7 @@ vec3 tracePath(Ray ray, int maxBounces, inout uint seed, inout DebugStats stats)
         {
             float boxTests = clamp(float(stats.boxTests) / stats.boxTestsClamp, 0.0, 1.0);
             float triangleTests = clamp(float(stats.triangleTests) / stats.triangleTestsClamp, 0.0, 1.0);
-            return vec3(triangleTests, 0, 0);
+            return vec3(triangleTests, 0, boxTests);
         }
         
         scatter(hit, mat, seed);

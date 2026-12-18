@@ -29,7 +29,6 @@ public:
     void initBuffers()
     {
         size_t bufferSize = static_cast<size_t>(scene.cam.image_width) * scene.cam.image_height * sizeof(glm::vec4);
-        
         outputBuffer.init(bufferSize);
         accumBuffer.init(bufferSize);
     }
@@ -77,7 +76,7 @@ public:
         shader.setVec3f("u_SkyboxColor", scene.skybox.envLight);
         shader.setFloat("u_SkyboxRotation", scene.skybox.getRotation());
 
-        shader.setInt("u_DebugMode", 7);
+        shader.setInt("u_DebugMode", 0);
 
         // bind buffers
         outputBuffer.bind(0);
@@ -163,7 +162,6 @@ public:
             }
         }
     }
-
 
 private:
     ComputeShader shader;

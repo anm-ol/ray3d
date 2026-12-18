@@ -120,9 +120,6 @@ void renderer::render()
         glfwSwapBuffers(window);
         glfwPollEvents();    
     }
-
-    glfwDestroyWindow(window);
-    glfwTerminate();
 }
 
 void renderer::processInput()
@@ -196,4 +193,15 @@ void mouseCallback(GLFWwindow* window, double xpos, double ypos)
 
     auto& camera = windowUser->scene.cam;
     camera.processCameraMovement(xoffset, yoffset);
+}
+
+renderer::~renderer() 
+{       
+    renderBackend.reset();
+    
+    glDeleteTextures(1, &texture);
+    glDeleteVertexArrays(1, &VAO);
+
+    glfwDestroyWindow(window);
+    glfwTerminate();
 }

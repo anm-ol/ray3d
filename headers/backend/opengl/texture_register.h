@@ -80,6 +80,8 @@
             texture_handles.clear();
         }
 
+        ~TextureRegister() { destroy(); }
+
     private:
         std::vector<GLuint> texture_handles; // opengl texture handles
         std::vector<Texture*> textures;

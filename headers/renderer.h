@@ -39,6 +39,8 @@ public:
 
     std::unique_ptr<RenderBackend> renderBackend;
 
+    ~renderer();
+    
     renderer(Scene& scene, Backend type, int width, int height);
     void init_window();
     void render();
