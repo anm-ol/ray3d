@@ -54,8 +54,8 @@ void setCornellBox(Scene& scene)
 {
     scene.entities.clear();
     scene.materials.clear();
-    // scene.skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr"); // nothing outside the box emits light
-    scene.skybox.setTexture(glm::vec3(0));
+    scene.skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr"); // nothing outside the box emits light
+    // scene.skybox.setTexture(glm::vec3(0));
 
     // Square image and a narrow FOV so the open front of the room fills the frame.
     scene.cam = Camera(1.0f, 1.0f, 40.0f, 512);
@@ -83,21 +83,21 @@ void setCornellBox(Scene& scene)
     const float ly = 0.98f, ls = 0.24f;
     addQuad(scene, {-ls, ly, 1 - ls}, {ls, ly, 1 - ls}, {ls, ly, 1 + ls}, {-ls, ly, 1 + ls}, LIGHT);
 
-    glm::vec3 pos1{0.0f, -0.96f, 0.8f};
+    glm::vec3 pos1{0.0f, -0.5, 0.8f};
     glm::vec3 rot1{0.0f, 135.0f, 0.0f};
-    glm::vec3 scale1{0.4};
+    glm::vec3 scale1{1.5};
     Transform trans1(pos1, rot1, scale1);
 
     Material mat{};
-    mat.baseColorTexture = std::make_shared<Texture>("models/scene/Base.png");
-    mat.emissiveTexture = std::make_shared<Texture>("models/scene/emissiveMap1.png");
+    // mat.baseColorTexture = std::make_shared<Texture>("models/scene/Base.png");
+    // mat.emissiveTexture = std::make_shared<Texture>("models/scene/emissiveMap1.png");
     mat.emissiveFactor = glm::vec3(1);
     mat.emissiveStrength = 100;
     // mat.roughnessTexture = std::make_shared<Texture>("models/cube_roughness_1k.png");
     scene.materials.push_back(mat);
 
-    std::shared_ptr<Mesh> mesh2 = std::make_shared<Mesh>("models/scene/scene.obj", trans1);
-    mesh2->materialID = 5;
+    std::shared_ptr<Mesh> mesh2 = std::make_shared<Mesh>("models/Dragon_80K.obj", trans1);
+    mesh2->materialID = SHINY;
     scene.entities.push_back(mesh2);
 }
 

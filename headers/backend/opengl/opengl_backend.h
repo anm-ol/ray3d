@@ -77,6 +77,8 @@ public:
         shader.setVec3f("u_SkyboxColor", scene.skybox.envLight);
         shader.setFloat("u_SkyboxRotation", scene.skybox.getRotation());
 
+        shader.setInt("u_DebugMode", 7);
+
         // bind buffers
         outputBuffer.bind(0);
         accumBuffer.bind(1);

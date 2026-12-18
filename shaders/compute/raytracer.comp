@@ -29,6 +29,14 @@ struct hitInfo
     uint materialID;
 };
 
+struct DebugStats
+{
+    int triangleTests;
+    int boxTests;
+
+    int triangleTestsClamp;
+    int boxTestsClamp;
+};
 
 // gpu_Sphere
     // data.x = matID
@@ -152,6 +160,18 @@ uniform int u_SampleCount;
 
 uniform int u_MaxBounces;
 uniform int u_NumSamples;
+
+uniform int u_DebugMode; // debugging
+
+// DEBUG MODES
+    // 1 -> normals
+    // 2 -> albedo
+    // 3 -> uvs
+    // 4 -> depth
+    // 5 -> box tests
+    // 6 -> triangle tests
+    // 7 -> combined box and triangle tests
+
 
 // helper material functions 
 vec3 getBaseColor(Material mat, vec2 uv)
@@ -337,12 +357,22 @@ bool RaySphere(Ray r, Sphere s, inout hitInfo hit)
 
 bool RayTriangle(Ray ray, Triangle tri, inout hitInfo hit)
 {
-    vec3 v0 = tri.vertices[0].xyz;
-    vec3 v1 = tri.vertices[1].xyz;
-    vec3 v2 = tri.vertices[2].xyz;
+    vec3 vertices[3];
+    vec3 normals[3];
+    vec2 uvs[3];
 
-    vec3 edge1 = v1 - v0;
-    vec3 edge2 = v2 - v0;
+    for (int i = 0; i < 3; i++)
+    {
+        vertices[i] = tri.vertices[i].xyz;
+        normals[i] = tri.normals[i].xyz;
+        uvs[i] = tri.uvs[i].xy;
+    }
+
+    // check first vertex for normal 
+    bool hasVertexNormals = bool(tri.normals[0].w);
+
+    vec3 edge1 = vertices[1] - vertices[0];
+    vec3 edge2 = vertices[2] - vertices[0];
 
     vec3 h = cross(ray.dir, edge2);
     float det = dot(edge1, h);
@@ -353,7 +383,7 @@ bool RayTriangle(Ray ray, Triangle tri, inout hitInfo hit)
 
     float f = 1.0 / det;
     
-    vec3 s = ray.orig - v0;
+    vec3 s = ray.orig - vertices[0];
     float u = f * dot(s, h);
 
     if (u < -EPSILON || u - 1.0 > EPSILON)
@@ -374,13 +404,10 @@ bool RayTriangle(Ray ray, Triangle tri, inout hitInfo hit)
     hit.closest_t = t;
     hit.hitPoint = ray.orig + t * ray.dir;
 
-    bool hasVertexNormals = bool(tri.normals[0].w);
-
+    // set normals
     if (hasVertexNormals)
     {
-        hit.hitNormal = (1.0 - u - v) * tri.normals[0].xyz +
-                u * tri.normals[1].xyz +
-                v * tri.normals[2].xyz;
+        hit.hitNormal = (1.0 - u - v) * normals[0] + u * normals[1] + v * normals[2];
     }
     else 
     {
@@ -388,9 +415,8 @@ bool RayTriangle(Ray ray, Triangle tri, inout hitInfo hit)
         hit.hitNormal = faceNormal;
     }
 
-    hit.uv = (1.0 - u - v) * tri.uvs[0].xy +
-            u * tri.uvs[1].xy +
-            v * tri.uvs[2].xy;
+    // set uvs
+    hit.uv = (1.0 - u - v) * uvs[0] + u * uvs[1] + v * uvs[2];
 
     return true;
 }
@@ -420,62 +446,66 @@ bool RayAABB(Ray ray, vec3 bmin, vec3 bmax, inout hitInfo hit)
     return hitAnything;
 }
 
-bool traceBVH(Ray ray, MeshInfo mesh, inout hitInfo hit)
+bool traceBVH(Ray ray, MeshInfo mesh, inout hitInfo hit, inout DebugStats stats)
 {
     int stack[64];
     int stackSize = 0;
 
-    // Start at this mesh's BVH root
-    stack[stackSize++] = int(mesh.data.w);
-
+    int bvhRootIndex = mesh.data.w;
     bool hitAnything = false;
 
+    // Start at this mesh bvhRootNode
+    stack[stackSize++] = bvhRootIndex;
+
     while (stackSize > 0)
-    {
+    {   
         int nodeIndex = stack[--stackSize];
-        BVHNode node = nodes[nodeIndex];    
+        BVHNode node = nodes[nodeIndex]; 
 
         // Test bounding box
         hitInfo boxHit = hit;
 
+        stats.boxTests++;   
         if (!RayAABB(ray, node.min.xyz, node.max.xyz, boxHit))
             continue;
 
         if (boxHit.closest_t > hit.closest_t)
             continue;
 
+        int leftChildIndex = node.data.x;
+        int rightChildIndex = node.data.y;
+        int startTriangleIndex = node.data.z;
+        int triangleCount = node.data.w;
+
         // Leaf node
-        if (node.data.x == -1 && node.data.y == -1)
+        if (leftChildIndex == -1 && rightChildIndex == -1)
         {
-            int firstTriangle = node.data.z;
-            int triangleCount = node.data.w;
-
-            for (int i = 0; i < triangleCount; i++)
+           
+            for (int i = startTriangleIndex; i < startTriangleIndex + triangleCount; i++)
             {
-                int triangleIndex = firstTriangle + i;
-
-                if (RayTriangle(ray, triangles[triangleIndex], hit))
+                stats.triangleTests++;
+                if (RayTriangle(ray, triangles[i], hit))
                 {
                     hitAnything = true;
                 }
             }
         }
         else
-        {
+        {   
             // Internal node
-            stack[stackSize++] = node.data.x;
-            stack[stackSize++] = node.data.y;
+            stack[stackSize++] = leftChildIndex;
+            stack[stackSize++] = rightChildIndex;
         }
     }
     return hitAnything;
 }
 
-bool RayMesh(Ray r, MeshInfo mesh, inout hitInfo hit)
+bool RayMesh(Ray r, MeshInfo mesh, inout hitInfo hit, inout DebugStats stats)
 {
     int startIndex = mesh.data.x;
     int triCount = mesh.data.y;
     int matId = mesh.data.z;
-    int bvhIndex = mesh.data.w;
+    int bvhRootNodeIndex = mesh.data.w;
 
     bool hitAnything = false;
 
@@ -483,11 +513,12 @@ bool RayMesh(Ray r, MeshInfo mesh, inout hitInfo hit)
     localRay.orig = vec3(mesh.invModel * vec4(r.orig, 1.0));
     localRay.dir = vec3(mesh.invModel * vec4(r.dir, 0.0));
 
-    // no bvh, loop over all tri's
-    if (bvhIndex == -1)
+    // no bvh, loop over all triangles
+    if (bvhRootNodeIndex == -1)
     {
         for (int j = startIndex; j < startIndex + triCount; j++)
         {
+            stats.triangleTests++;
             if (RayTriangle(localRay, triangles[j], hit))
             {
                 hit.materialID = matId;
@@ -497,7 +528,7 @@ bool RayMesh(Ray r, MeshInfo mesh, inout hitInfo hit)
     }
     else 
     {
-        if (traceBVH(localRay, mesh, hit)) 
+        if (traceBVH(localRay, mesh, hit, stats)) 
         {
             hitAnything = true;
         }
@@ -514,7 +545,7 @@ bool RayMesh(Ray r, MeshInfo mesh, inout hitInfo hit)
     return hitAnything;
 }
 
-bool traceRay(Ray r, inout hitInfo hit)
+bool traceRay(Ray r, inout hitInfo hit, inout DebugStats stats)
 {   
     bool hitAnything = false;
 
@@ -526,7 +557,7 @@ bool traceRay(Ray r, inout hitInfo hit)
 
     for (int i = 0; i < meshes.length(); i++)
     {
-        if (RayMesh(r, meshes[i], hit))
+        if (RayMesh(r, meshes[i], hit, stats))
         {
             hitAnything = true;
         }
@@ -535,7 +566,7 @@ bool traceRay(Ray r, inout hitInfo hit)
     return hitAnything;
 }
 
-vec3 tracePath(Ray ray, int maxBounces, inout uint seed)
+vec3 tracePath(Ray ray, int maxBounces, inout uint seed, inout DebugStats stats)
 {
     vec3 inLight = vec3(0);
 
@@ -546,22 +577,40 @@ vec3 tracePath(Ray ray, int maxBounces, inout uint seed)
 
     for (int bounce = 0; bounce < maxBounces; bounce++)
     {
-        if (!traceRay(hit.r_in, hit))
+        if (!traceRay(hit.r_in, hit, stats))
         {
             inLight += sampleSkybox(hit.r_in.dir) * hit.rayColor;
             return inLight;
         }
-        // return hit.hitNormal * 0.5 + 0.5;
 
         Material mat = materials[hit.materialID];
         vec3 albedo = getBaseColor(mat, hit.uv);
         vec3 emission = getEmission(mat, hit.uv);
 
+        // DEBUG MODES
+        if (u_DebugMode == 1)
+            return hit.hitNormal * 0.5 + 0.5;
+        if (u_DebugMode == 2)
+            return albedo;
+        if (u_DebugMode == 3)
+            return vec3(hit.uv, 0);
+        if (u_DebugMode == 4)
+            return vec3(1.0 / (1.0 + hit.closest_t));
+        if (u_DebugMode == 5)
+            return vec3(clamp(float(stats.boxTests) / stats.boxTestsClamp, 0.0, 1.0));
+        if (u_DebugMode == 6)
+            return vec3(clamp(float(stats.triangleTests) / stats.triangleTestsClamp, 0.0, 1.0));
+        if (u_DebugMode == 7)
+        {
+            float boxTests = clamp(float(stats.boxTests) / stats.boxTestsClamp, 0.0, 1.0);
+            float triangleTests = clamp(float(stats.triangleTests) / stats.triangleTestsClamp, 0.0, 1.0);
+            return vec3(triangleTests, 0, 0);
+        }
+        
         scatter(hit, mat, seed);
 
         inLight += emission * hit.rayColor;
         hit.rayColor *= albedo;
-
 
         // after scatter
         hit.r_in = hit.r_out;
@@ -582,8 +631,15 @@ void main()
               + uint(u_SampleCount) * 719393u
             + uint(i) * 1234567u;
 
+        // stats per pixel
+        DebugStats stats;
+        stats.boxTests = 0;
+        stats.triangleTests = 0;
+        stats.triangleTestsClamp = 50;
+        stats.boxTestsClamp = 100;
+
         Ray ray = getRay(pixel, seed);
-        pixelColor += tracePath(ray, u_MaxBounces, seed);
+        pixelColor += tracePath(ray, u_MaxBounces, seed, stats);
     }
 
     pixelColor /= float(u_NumSamples);
