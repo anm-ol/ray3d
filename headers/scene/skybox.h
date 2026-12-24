@@ -7,6 +7,8 @@
 
 class Skybox {
 public:
+    float rotation_angle; // radians
+
     Skybox();
     Skybox(const char* path, float rotation_angle);
     bool setTexture(const char* path, float rotation_angle = 0.0f);
@@ -18,6 +20,5 @@ public:
     float getRotation() { return rotation_angle; }
 
 private:
-    float rotation_angle; // radians
     Texture texture;
 };

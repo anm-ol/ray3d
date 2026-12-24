@@ -12,7 +12,7 @@ class GUI
 public:
     float screenHeight, screenWidth;
     Scene& scene;
-    renderer& currRenderer;
+    renderer& m_Renderer;
 
     GUI(Scene& scene, renderer& renderer);
     void setup();

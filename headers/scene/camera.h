@@ -28,5 +28,8 @@ public:
     void setOrientation();
     void processCameraMovement(float xoffset, float yoffset);
 
+    void updateViewport();
+    void resize(int width, int height);
+
     ray getRay(int width, int height);
 };

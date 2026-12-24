@@ -49,9 +49,14 @@ void CPUBackend::reset()
     sampleCount = 0;
 }
 
-std::vector<glm::vec4> CPUBackend::getPixels()
+void CPUBackend::resize(int width, int height)
 {
-    return pixels;
+    pixels.resize(width * height);
+}
+
+void* CPUBackend::getPixels()
+{
+    return pixels.data();
 }
 
 bool CPUBackend::ray_hit(ray& r, hitInfo& hit, uint32_t& entityID)
@@ -97,19 +102,19 @@ bool CPUBackend::ray_hit(ray& r, hitInfo& hit, uint32_t& entityID)
         glm::vec3 emission = material.getEmission(hit.uv);
         material.scatter(hit);
 
-        if (config.debug_mode == DebugMode::normals)
+        if (config.debugMode == DebugMode::normals)
             return hit.hitNormal * 0.5f + 0.5f;
-        if (config.debug_mode == DebugMode::albedo)
+        if (config.debugMode == DebugMode::albedo)
             return albedo;
-        if (config.debug_mode == DebugMode::uv)
+        if (config.debugMode == DebugMode::uv)
             return glm::vec3(hit.uv, 0);
-        if (config.debug_mode == DebugMode::depth)
+        if (config.debugMode == DebugMode::depth)
             return glm::vec3(1.0 / (1.0 + hit.closest_t));
-        if (config.debug_mode == DebugMode::box_tests)
+        if (config.debugMode == DebugMode::box_tests)
             return glm::vec3(0);
-        if (config.debug_mode == DebugMode::triangle_tests)
+        if (config.debugMode == DebugMode::triangle_tests)
             return glm::vec3(0);
-        if (config.debug_mode == DebugMode::combined_tests)
+        if (config.debugMode == DebugMode::combined_tests)
         {
             return glm::vec3(0);
         }

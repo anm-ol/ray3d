@@ -1,5 +1,5 @@
 #include "scene/camera.h"
-
+#include <iostream>
 #define PI 3.14159
 
 glm::vec3 eulerAngleToDir(float pitch, float yaw)
@@ -12,7 +12,8 @@ glm::vec3 eulerAngleToDir(float pitch, float yaw)
     return direction;
 }
 
-Camera::Camera(float f, float ar, float vfov, int image_height) : focal_length(f), aspect_ratio(ar), image_height(image_height)
+Camera::Camera(float f, float ar, float vfov, int image_height) 
+: focal_length(f), aspect_ratio(ar), vfov(glm::radians(vfov)), image_height(image_height)
 {
     position = glm::vec3(0, 0, -2);
 
@@ -22,18 +23,10 @@ Camera::Camera(float f, float ar, float vfov, int image_height) : focal_length(f
     upDir = eulerAngleToDir(pitch + 90, yaw);
     antialiasing = true;
 
+    image_width = (int)image_height * aspect_ratio;
+
     setOrientation();
-
-    vfov = vfov*PI/180; // degree to radian
-    viewport_height = 2 * glm::tan(vfov/2) * focal_length; //applying vertical FOV
-    viewport_width = viewport_height / aspect_ratio; // applying aspect ratio
-
-    image_width = (int)image_height/ aspect_ratio;
-    pixelWidth = viewport_width / image_width;
-    pixelHeight = pixelWidth;
-
-    pixelX = glm::normalize(glm::cross(focal_center - position, upDir)) * pixelWidth;
-    pixelY = glm::normalize(glm::cross(pixelX, focal_center - position)) * pixelHeight;
+    updateViewport();
 } 
 
 void Camera::setPosition(glm::vec3 pos)
@@ -41,17 +34,14 @@ void Camera::setPosition(glm::vec3 pos)
     auto offset = pos - position;
     position = pos;
     focal_center += offset;
-    pixelX = glm::normalize(glm::cross(focal_center - position, upDir)) * pixelWidth;
-    pixelY = glm::normalize(glm::cross(pixelX, focal_center - position)) * pixelHeight;
+  
+    updateViewport();
 }
 
 void Camera::setOrientation()
 {
     focal_center = position + glm::normalize(frontDir) * focal_length;
-
-    auto up = upDir;
-    pixelX = glm::normalize(glm::cross(focal_center - position, up)) * pixelWidth;
-    pixelY = glm::normalize(glm::cross(pixelX, focal_center - position)) * pixelHeight;    
+    updateViewport();
 }
 
 void Camera::processCameraMovement(float xoffset, float yoffset)
@@ -73,6 +63,28 @@ void Camera::processCameraMovement(float xoffset, float yoffset)
     upDir = eulerAngleToDir(pitch + 90, yaw);
     
     setOrientation();
+}
+
+void Camera::updateViewport()
+{
+    viewport_height = 2.0f * glm::tan(vfov/2.0f) * focal_length; //applying vertical FOV
+    viewport_width = viewport_height * aspect_ratio; // applying aspect ratio
+
+    pixelWidth = viewport_width / image_width;
+    pixelHeight = viewport_height / image_height;
+    std::cout << pixelWidth << "," << pixelHeight << '\n';
+    pixelX = glm::normalize(glm::cross(focal_center - position, upDir)) * pixelWidth;
+    pixelY = glm::normalize(glm::cross(pixelX, focal_center - position)) * pixelHeight;
+}
+
+void Camera::resize(int width, int height)
+{
+    if (width <= 0 || height <= 0) return;
+    
+    image_width = width;
+    image_height = height;
+    aspect_ratio = (float)width / height;
+    updateViewport();
 }
 
 ray Camera::getRay(int width, int height)

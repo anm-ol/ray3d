@@ -21,21 +21,10 @@ class renderer
 {
 public:
     unsigned int VBO, VAO, texture;
-    int texWidth, texHeight, nrChannels;
     int width, height;
-    float aspect_ratio;
 
     float lastX, lastY;
     bool accumulate = true;
-
-    float vertices[18] = {
-    -1.0f, -1.0f, 0.0f,
-    1.0f, -1.0f, 0.0f,
-    -1.0f, 1.0f, 0.0f,
-    1.0f, -1.0f, 0.0f,
-    -1.0f, 1.0f, 0.0f,
-    1.0f, 1.0f, 0.0f    
-    };
 
     GLFWwindow* window;
     Shader shader;
@@ -52,7 +41,7 @@ public:
     void render();
     void setupFrame();
     void onResize();
-    void updateFrame(const std::vector<glm::vec4>& pixels);
+    void updateFrame();
 
     void processInput();
 
@@ -61,7 +50,9 @@ public:
     void reset();
 
 private:
-    std::unique_ptr<GUI> m_gui;  
+    std::unique_ptr<GUI> m_Gui;  
 };
+
+void resizeCallback(GLFWwindow* window, int width, int height);
 
 void mouseCallback(GLFWwindow* window, double xpos, double ypos);

@@ -5,15 +5,16 @@
 
 struct RenderConfig
 {   
-    int init_width = 600, int_height = 800;
+    int init_width = 600, init_height = 800;
     int max_bounces = 3;
     int num_samples = 2;
 
     double currFrameTime = 0.0;
     double currGpuFrameTime = 0.0;
+    double rayThroughput = 0;
 
     Backend backendType = Backend::opengl;
-    DebugMode debug_mode = DebugMode::none;
+    DebugMode debugMode = DebugMode::none;
 };
 
 class RenderBackend
@@ -24,8 +25,9 @@ public:
     virtual ~RenderBackend() = default;
     virtual void render(bool accumulate) = 0;
     virtual void reset() = 0; // reset accumulation
+    virtual void resize(int width, int height) = 0;
 
-    virtual std::vector<glm::vec4> getPixels() = 0;
+    virtual void* getPixels() { return nullptr; }
 
 protected:
     Scene& scene;

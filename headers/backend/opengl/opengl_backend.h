@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <string>
 #include <vector>
+#include <optional>
 #include <glm/glm.hpp>
 
 #include "backend/render_backend.h"
@@ -21,31 +22,30 @@ public:
 
     void render(bool accumulate) override;
     void reset() override;
-    std::vector<glm::vec4> getPixels() override;
+    void resize(int width, int height) override;
 
-    void initQuery();
-    void startQuery();
-    void endQuery();
-    void retrieveQuery();
+    void initQuery(GLuint& queryId);
+    void startQuery(GLuint& queryId, bool& isPending);
+    void endQuery(bool& isPending);
+    std::optional<GLuint64> getQueryResult(GLuint& queryId, bool& isPending);
 
 private:
-    ComputeShader shader;
-    
-    ComputeBuffer outputBuffer;
-    ComputeBuffer accumBuffer;
+    gpu_Scene g_scene;
 
+    ComputeShader shader;
+
+    ComputeBuffer accumBuffer;
     ComputeBuffer sphereBuffer;
     ComputeBuffer meshBuffer;
     ComputeBuffer bvhBuffer;
     ComputeBuffer triangleBuffer;
     ComputeBuffer materialBuffer;
+    ComputeBuffer rayStatsBuffer;
 
     TextureRegister textureRegister;
 
-    gpu_Scene g_scene;
-
     const int LOCAL_SIZE = 16;
 
-    GLuint renderQuery = 0;
+    GLuint frameTimeQuery = 0;
     bool query_pending = false;
 };

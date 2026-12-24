@@ -5,7 +5,7 @@
 OpenGLBackend::OpenGLBackend(Scene& scene, RenderConfig& config) : RenderBackend(scene, config)
 {   
     // init render query (gpu profiling)
-    initQuery();
+    initQuery(frameTimeQuery);
 
     // init buffers
     initBuffers();
@@ -21,7 +21,6 @@ OpenGLBackend::OpenGLBackend(Scene& scene, RenderConfig& config) : RenderBackend
 void OpenGLBackend::initBuffers()
 {
     size_t bufferSize = static_cast<size_t>(scene.cam.image_width) * scene.cam.image_height * sizeof(glm::vec4);
-    outputBuffer.init(bufferSize);
     accumBuffer.init(bufferSize);
 }
 
@@ -36,14 +35,14 @@ void OpenGLBackend::loadScene()
     triangleBuffer.init(g_scene.triangles.data(), g_scene.triangles.size() * sizeof(gpu_Triangle));
     materialBuffer.init(g_scene.materials.data(), g_scene.materials.size() * sizeof(gpu_Material));
 
+    rayStatsBuffer.init(sizeof(uint32_t));
+
     // upload textures
     textureRegister.uploadTextures();
 }
 
 void OpenGLBackend::render(bool accumulate)
 {
-    retrieveQuery();
-    
     if(!accumulate)
         reset();
 
@@ -68,17 +67,16 @@ void OpenGLBackend::render(bool accumulate)
     shader.setVec3f("u_SkyboxColor", scene.skybox.envLight);
     shader.setFloat("u_SkyboxRotation", scene.skybox.getRotation());
 
-    shader.setInt("u_DebugMode", static_cast<int>(config.debug_mode));
+    shader.setInt("u_DebugMode", static_cast<int>(config.debugMode));
 
     // bind buffers
-    outputBuffer.bind(0);
     accumBuffer.bind(1);
-
     sphereBuffer.bind(2);
     meshBuffer.bind(3);
     bvhBuffer.bind(4);
     triangleBuffer.bind(5);
     materialBuffer.bind(6);
+    rayStatsBuffer.bind(7);
 
     // bind all textures
     textureRegister.bindAll();
@@ -87,69 +85,66 @@ void OpenGLBackend::render(bool accumulate)
     GLuint groupsX = (scene.cam.image_width + LOCAL_SIZE - 1) / LOCAL_SIZE;
     GLuint groupsY = (scene.cam.image_height + LOCAL_SIZE - 1) / LOCAL_SIZE;
 
-    startQuery();
+    startQuery(frameTimeQuery, query_pending);
 
     shader.dispatch(groupsX, groupsY, 1);
 
     // sync writes 
     shader.barrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_BUFFER_UPDATE_BARRIER_BIT);
 
-    endQuery();
+    endQuery(query_pending);
+
+    if (auto ns = getQueryResult(frameTimeQuery, query_pending))
+        config.currGpuFrameTime = ns.value() / 1e6;
+
+    GLuint rayCount = 0;
+    rayStatsBuffer.getData(&rayCount);
+    config.rayThroughput = rayCount / config.currGpuFrameTime;
 
     sampleCount++;
 }
 
 void OpenGLBackend::reset()
 {
-    outputBuffer.clear();
     accumBuffer.clear();
     sampleCount = 0;
 }
 
-std::vector<glm::vec4> OpenGLBackend::getPixels()
-{   
-    // TODO
-    std::vector<glm::vec4> pixels(scene.cam.image_width * scene.cam.image_height);
-    outputBuffer.getData(pixels.data());
-    return pixels;
+void OpenGLBackend::resize(int width, int height)
+{
+    accumBuffer.resize(width * height * sizeof(glm::vec4));
+    reset();
 }
 
-void OpenGLBackend::initQuery()
+void OpenGLBackend::initQuery(GLuint& queryId)
 {
-    glGenQueries(1, &renderQuery);
+    glGenQueries(1, &queryId);
 }
 
-void OpenGLBackend::startQuery()
+void OpenGLBackend::startQuery(GLuint& queryId, bool& isPending)
 {
-    if (query_pending)
-        return;
-
-    glBeginQuery(GL_TIME_ELAPSED, renderQuery);
+    if (isPending) return;
+    glBeginQuery(GL_TIME_ELAPSED, queryId);
 }
 
-void OpenGLBackend::endQuery()
+void OpenGLBackend::endQuery(bool& isPending)
 {
-    if (query_pending)
-        return;
-
+    if (isPending) return;
     glEndQuery(GL_TIME_ELAPSED);
-    query_pending = true;
+    isPending = true;
 }
 
-void OpenGLBackend::retrieveQuery()
-{
-    if (query_pending)
-    {
-        GLuint available = 0;
-        glGetQueryObjectuiv(renderQuery, GL_QUERY_RESULT_AVAILABLE, &available);
+std::optional<GLuint64> OpenGLBackend::getQueryResult(GLuint& queryId, bool& isPending)
+{   
+    if(!isPending) return std::nullopt;
 
-        if (available)
-        {
-            GLuint64 elapsed = 0;
-            glGetQueryObjectui64v(renderQuery, GL_QUERY_RESULT, &elapsed);
+    GLuint available = 0;
+    glGetQueryObjectuiv(queryId, GL_QUERY_RESULT_AVAILABLE, &available);
+    if (!available) return std::nullopt;
 
-            config.currGpuFrameTime = elapsed / 1e6;
-            query_pending = false;
-        }
-    }
+    GLuint64 result = 0;
+    glGetQueryObjectui64v(queryId, GL_QUERY_RESULT, &result);
+    isPending = false;
+    return result;
+
 }

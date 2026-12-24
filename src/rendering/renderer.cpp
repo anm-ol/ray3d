@@ -6,21 +6,15 @@ renderer::renderer(Scene& scene, RenderConfig config)
 : scene(scene), config(config)
 {
     // init window size
-    height = config.init_width;
-    width = config.int_height;
-
+    height = config.init_height;
+    width = config.init_width;
 
     init_window();
     std::string shaderPath = std::filesystem::current_path().string() + "/shaders/";
 	shader = Shader(shaderPath + "vert.glsl", shaderPath + "frag.glsl");
 
     // init gui layer
-    m_gui = std::make_unique<GUI>(scene, *this);
-
-    texHeight = scene.cam.image_height;
-    texWidth = scene.cam.image_width;
-    aspect_ratio = scene.cam.aspect_ratio;
-    nrChannels = 4;
+    m_Gui = std::make_unique<GUI>(scene, *this);
 
     // handle the backend
     setBackend(config.backendType);
@@ -51,22 +45,18 @@ void renderer::init_window()
     glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED); 
 
     glfwSetCursorPosCallback(window, mouseCallback);
-
+    glfwSetFramebufferSizeCallback(window, resizeCallback);
 }
 
 void renderer::onResize()
-{   
-    int fbW, fbH;
-    glfwGetFramebufferSize(window, &fbW, &fbH);
-    auto image_ar = aspect_ratio;
-    float win_ar = (float)fbH/fbW;
-    int vh, vw;
-    if(win_ar < image_ar) {vw = fbW; vh = fbW*image_ar;}
-    else
-    {
-        vh = fbH; vw = fbH/image_ar;
-    }
-    glViewport((fbW - vw) / 2, (fbH - vh) / 2, vw, vh);
+{
+    scene.cam.resize(width, height);
+    renderBackend->resize(width, height);
+
+    glViewport(0, 0, width, height);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
+    accumulate = false;
 }
 
 // Change from reinhard tonemap to something else
@@ -74,18 +64,25 @@ void renderer::setupFrame()
 {
     glGenTextures(1, &texture);
     glBindTexture(GL_TEXTURE_2D, texture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, texWidth, texHeight, 0, GL_RGBA, GL_FLOAT, nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
     glGenVertexArrays(1, &VAO); 
 }
 
-void renderer::updateFrame(const std::vector<glm::vec4>& pixels)
+void renderer::updateFrame()
 {   
-    onResize();
-    glBindTexture(GL_TEXTURE_2D, texture);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, texWidth, texHeight, GL_RGBA, GL_FLOAT, pixels.data());
+    if (config.backendType == Backend::cpu)
+    {
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_FLOAT, renderBackend->getPixels()); 
+    }
+    if (config.backendType == Backend::opengl)
+    {
+        // bind for use in compute shader
+        glBindImageTexture(0, texture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA32F);
+    }
 
     shader.use();
     glBindVertexArray(VAO);
@@ -105,13 +102,13 @@ void renderer::render()
         auto t0 = std::chrono::high_resolution_clock::now();
         renderBackend->render(accumulate);
 
-        updateFrame(renderBackend->getPixels());
+        updateFrame();
         auto t1 = std::chrono::high_resolution_clock::now();
         config.currFrameTime = std::chrono::duration<float,std::milli>(t1-t0).count();
 
         // update gui
-        m_gui->initFrame();
-        m_gui->renderUI();
+        m_Gui->initFrame();
+        m_Gui->renderUI();
 
         auto camPos = scene.cam.position;
         processInput();
@@ -211,12 +208,19 @@ void mouseCallback(GLFWwindow* window, double xpos, double ypos)
     camera.processCameraMovement(xoffset, yoffset);
 }
 
+void resizeCallback(GLFWwindow* window, int width, int height)
+{
+    renderer* windowUser = static_cast<renderer*>(glfwGetWindowUserPointer(window));
+    windowUser->width = width;
+    windowUser->height = height;
+    windowUser->onResize();
+}
 
 
 renderer::~renderer() 
 {       
     renderBackend.reset();
-    m_gui->cleanup();
+    m_Gui->cleanup();
     
     glDeleteTextures(1, &texture);
     glDeleteVertexArrays(1, &VAO);

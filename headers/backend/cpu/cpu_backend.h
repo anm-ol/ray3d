@@ -12,8 +12,9 @@ public:
 
     void render(bool accumulate) override;
     void reset() override;
+    void resize(int width, int height) override;
 
-    std::vector<glm::vec4> getPixels() override;
+    void* getPixels() override;
 
 private:
     std::vector<glm::vec4> pixels;

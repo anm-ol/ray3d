@@ -54,18 +54,12 @@ void setCornellBox(Scene& scene)
 {
     scene.entities.clear();
     scene.materials.clear();
-    scene.skybox.setTexture("models/kloofendal_48d_partly_cloudy_puresky_2k.hdr"); // nothing outside the box emits light
-    // scene.skybox.setTexture(glm::vec3(0));
+    scene.skybox.setTexture("assets/skyboxes/kloofendal_48d_partly_cloudy_puresky_2k.hdr");
 
-    // Square image and a narrow FOV so the open front of the room fills the frame.
-    scene.cam = Camera(1.0f, 1.0f, 40.0f, 512);
-    scene.cam.setPosition(glm::vec3(0.0f, 0.0f, -3.7f));
-    size_t numPixels = (size_t)scene.cam.image_height * scene.cam.image_width;
-    // scene.pixels.assign(numPixels, glm::vec4(0, 0, 0, 1));
-    // scene.accumPixels.assign(numPixels, glm::vec4(0, 0, 0, 1));
-    // scene.sampleCount = 0;
+    scene.cam = Camera(1.0f, 1.0f, 38.0f, 640);
+    scene.cam.setPosition(glm::vec3(0.0f, 0.05f, -3.8f));
 
-    enum : uint32_t { WHITE = 0, RED, GREEN, LIGHT, SHINY };
+    enum : uint32_t { WHITE = 0, RED, GREEN, LIGHT, SHINY, CART };
     scene.materials.push_back(Material(glm::vec3(0.73f), 0.0f, 1.0f));
     scene.materials.push_back(Material(glm::vec3(0.65f, 0.05f, 0.05f), 0.0f, 1.0f));
     scene.materials.push_back(Material(glm::vec3(0.12f, 0.45f, 0.15f), 0.0f, 1.0f));
@@ -83,29 +77,29 @@ void setCornellBox(Scene& scene)
     const float ly = 0.98f, ls = 0.24f;
     addQuad(scene, {-ls, ly, 1 - ls}, {ls, ly, 1 - ls}, {ls, ly, 1 + ls}, {-ls, ly, 1 + ls}, LIGHT);
 
-    glm::vec3 pos1{0.0f, -0.5, 0.8f};
-    glm::vec3 rot1{0.0f, 135.0f, 0.0f};
-    glm::vec3 scale1{1.5};
-    Transform trans1(pos1, rot1, scale1);
+    Material cartMaterial(
+        glm::vec3(0.62f, 0.58f, 0.5f),
+        0.35f,
+        0.55f
+    );
+    cartMaterial.baseColorTexture = std::make_shared<Texture>("assets/models/tool_cart_diff_1k.png");
+    cartMaterial.roughnessTexture = std::make_shared<Texture>("assets/models/tool_cart_rough_1k.png");
+    scene.materials.push_back(cartMaterial);
 
-    Material mat{};
-    // mat.baseColorTexture = std::make_shared<Texture>("models/scene/Base.png");
-    // mat.emissiveTexture = std::make_shared<Texture>("models/scene/emissiveMap1.png");
-    mat.emissiveFactor = glm::vec3(1);
-    mat.emissiveStrength = 100;
-    // mat.roughnessTexture = std::make_shared<Texture>("models/cube_roughness_1k.png");
-    scene.materials.push_back(mat);
-
-    std::shared_ptr<Mesh> mesh2 = std::make_shared<Mesh>("models/Dragon_80K.obj", trans1);
-    mesh2->materialID = SHINY;
-    scene.entities.push_back(mesh2);
+    Transform cartTransform(
+        glm::vec3(-0.62f, -0.997f, 0.98f),
+        glm::vec3(0.0f, 20.0f, 0.0f),
+        glm::vec3(0.72f)
+    );
+    auto cart = std::make_shared<Mesh>("assets/models/tool_cart_1k.obj", cartTransform);
+    cart->materialID = CART;
+    scene.entities.push_back(cart);
 }
 
 int main()
 {
     Scene scene = Scene();
     // setCornellBox(scene);
-
     
     RenderConfig config{};
     config.backendType = Backend::opengl;

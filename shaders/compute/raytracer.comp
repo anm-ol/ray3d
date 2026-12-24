@@ -114,11 +114,10 @@ struct Material
 #define MAX_TEXTURES 16
 layout(binding = 0) uniform sampler2D textures[MAX_TEXTURES];
 
-// buffers
-layout(std430, binding = 0) buffer outputBuffer {
-    vec4 pixels[];
-};
+// output
+layout(rgba32f, binding = 0) uniform writeonly image2D outputImage;
 
+// buffers
 layout(std430, binding = 1) buffer accumBuffer {
     vec4 accumPixels[];
 };
@@ -142,6 +141,12 @@ layout(std430, binding = 5) readonly buffer triangleBuffer {
 layout(std430, binding = 6) readonly buffer materialBuffer {
     Material materials[];
 };
+
+layout(std430, binding = 7) buffer RayStats {
+    uint totalRays;
+};
+
+uint rayCount = 0u;  // total rays counter
 
 // uniforms
 uniform int u_SkyboxTextureId;
@@ -172,7 +177,6 @@ uniform int u_DebugMode; // debugging
     // 5 -> box tests
     // 6 -> triangle tests
     // 7 -> combined box and triangle tests
-
 
 // helper material functions 
 vec3 getBaseColor(Material mat, vec2 uv)
@@ -548,6 +552,8 @@ bool RayMesh(Ray r, MeshInfo mesh, inout hitInfo hit, inout DebugStats stats)
 
 bool traceRay(Ray r, inout hitInfo hit, inout DebugStats stats)
 {   
+    rayCount++;
+
     bool hitAnything = false;
 
     for (int i = 0; i < spheres.length(); i++)
@@ -625,6 +631,9 @@ void main()
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     vec3 pixelColor = vec3(0.0);
 
+    // reset ray count 
+    rayCount = 0u;
+
     for (int i = 0; i < u_NumSamples; i++)
     {
         uint seed = uint(pixel.x)
@@ -641,6 +650,9 @@ void main()
 
         Ray ray = getRay(pixel, seed);
         pixelColor += tracePath(ray, u_MaxBounces, seed, stats);
+
+        // add the rays traced
+        atomicAdd(totalRays, rayCount);
     }
 
     pixelColor /= float(u_NumSamples);
@@ -649,5 +661,5 @@ void main()
     accumPixels[index] += vec4(pixelColor, 0.0);
 
     vec3 finalColor = accumPixels[index].rgb / float(u_SampleCount + 1);
-    pixels[index] = vec4(finalColor, 1.0);
+    imageStore(outputImage, pixel, vec4(finalColor, 1.0));
 }

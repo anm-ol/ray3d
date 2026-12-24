@@ -13,6 +13,8 @@ struct Material
     float roughnessFactor = 1.0f;
     glm::vec3 emissiveFactor{0.0f};
     float emissiveStrength = 1.0f;
+
+    // float indexOfRefraction = 1.0f;
     
     std::shared_ptr<Texture> baseColorTexture;
     std::shared_ptr<Texture> metallicTexture;
