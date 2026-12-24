@@ -33,7 +33,7 @@ void renderer::init_window()
         std::cout << "Failed to create GLFW window" << std::endl;
         glfwTerminate();
     }
-
+    
     glfwMakeContextCurrent(window);
     if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
     {
@@ -49,13 +49,13 @@ void renderer::init_window()
 }
 
 void renderer::onResize()
-{
-    scene.cam.resize(width, height);
-    renderBackend->resize(width, height);
-
+{   
     glViewport(0, 0, width, height);
     glBindTexture(GL_TEXTURE_2D, texture);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
+
+    scene.cam.resize(width, height);
+    renderBackend->resize(width, height);
     accumulate = false;
 }
 
@@ -101,11 +101,11 @@ void renderer::render()
     {   
         auto t0 = std::chrono::high_resolution_clock::now();
         renderBackend->render(accumulate);
-
         updateFrame();
         auto t1 = std::chrono::high_resolution_clock::now();
-        config.currFrameTime = std::chrono::duration<float,std::milli>(t1-t0).count();
 
+        config.currFrameTime = std::chrono::duration<float,std::milli>(t1-t0).count();
+        
         // update gui
         m_Gui->initFrame();
         m_Gui->renderUI();

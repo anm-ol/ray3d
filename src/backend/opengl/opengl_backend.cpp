@@ -35,7 +35,7 @@ void OpenGLBackend::loadScene()
     triangleBuffer.init(g_scene.triangles.data(), g_scene.triangles.size() * sizeof(gpu_Triangle));
     materialBuffer.init(g_scene.materials.data(), g_scene.materials.size() * sizeof(gpu_Material));
 
-    rayStatsBuffer.init(sizeof(uint32_t));
+    rayCountBuffer.init(sizeof(uint32_t));
 
     // upload textures
     textureRegister.uploadTextures();
@@ -76,7 +76,7 @@ void OpenGLBackend::render(bool accumulate)
     bvhBuffer.bind(4);
     triangleBuffer.bind(5);
     materialBuffer.bind(6);
-    rayStatsBuffer.bind(7);
+    rayCountBuffer.bind(7);
 
     // bind all textures
     textureRegister.bindAll();
@@ -88,7 +88,8 @@ void OpenGLBackend::render(bool accumulate)
     startQuery(frameTimeQuery, query_pending);
 
     shader.dispatch(groupsX, groupsY, 1);
-
+    dispatches++;
+    
     // sync writes 
     shader.barrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_BUFFER_UPDATE_BARRIER_BIT);
 
@@ -98,8 +99,11 @@ void OpenGLBackend::render(bool accumulate)
         config.currGpuFrameTime = ns.value() / 1e6;
 
     GLuint rayCount = 0;
-    rayStatsBuffer.getData(&rayCount);
-    config.rayThroughput = rayCount / config.currGpuFrameTime;
+    rayCountBuffer.getData(&rayCount);
+    config.totalRayCount = rayCount;
+    
+    // clear ray count buffer
+    rayCountBuffer.clear();
 
     sampleCount++;
 }
@@ -111,7 +115,8 @@ void OpenGLBackend::reset()
 }
 
 void OpenGLBackend::resize(int width, int height)
-{
+{   
+
     accumBuffer.resize(width * height * sizeof(glm::vec4));
     reset();
 }

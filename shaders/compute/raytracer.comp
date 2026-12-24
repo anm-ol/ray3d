@@ -631,9 +631,14 @@ void main()
     ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
     vec3 pixelColor = vec3(0.0);
 
+    // check out of bounds (happened to be quite imp, lol!) 
+    // was getting a white strip of overwritten values on the left side
+    if (pixel.x >= u_Width || pixel.y >= u_Height)
+        return;
+
     // reset ray count 
     rayCount = 0u;
-
+    
     for (int i = 0; i < u_NumSamples; i++)
     {
         uint seed = uint(pixel.x)
@@ -649,11 +654,11 @@ void main()
         stats.boxTestsClamp = 100;
 
         Ray ray = getRay(pixel, seed);
-        pixelColor += tracePath(ray, u_MaxBounces, seed, stats);
-
-        // add the rays traced
-        atomicAdd(totalRays, rayCount);
+        pixelColor += tracePath(ray, u_MaxBounces, seed, stats); 
     }
+
+    // add the rays traced
+    atomicAdd(totalRays, rayCount);
 
     pixelColor /= float(u_NumSamples);
 

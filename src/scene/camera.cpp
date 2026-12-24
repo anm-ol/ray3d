@@ -72,7 +72,6 @@ void Camera::updateViewport()
 
     pixelWidth = viewport_width / image_width;
     pixelHeight = viewport_height / image_height;
-    std::cout << pixelWidth << "," << pixelHeight << '\n';
     pixelX = glm::normalize(glm::cross(focal_center - position, upDir)) * pixelWidth;
     pixelY = glm::normalize(glm::cross(pixelX, focal_center - position)) * pixelHeight;
 }
@@ -80,7 +79,7 @@ void Camera::updateViewport()
 void Camera::resize(int width, int height)
 {
     if (width <= 0 || height <= 0) return;
-    
+
     image_width = width;
     image_height = height;
     aspect_ratio = (float)width / height;

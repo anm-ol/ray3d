@@ -11,7 +11,7 @@ struct RenderConfig
 
     double currFrameTime = 0.0;
     double currGpuFrameTime = 0.0;
-    double rayThroughput = 0;
+    double totalRayCount = 0;
 
     Backend backendType = Backend::opengl;
     DebugMode debugMode = DebugMode::none;

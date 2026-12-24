@@ -52,9 +52,8 @@ void ComputeBuffer::resize(size_t size)
 
 void ComputeBuffer::clear()
 {
-    glm::vec4 zero(0.0f);
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, buffer_id);
-    glClearBufferData(GL_SHADER_STORAGE_BUFFER, GL_RGBA32F, GL_RGBA, GL_FLOAT, &zero);
+    glClearBufferData(GL_SHADER_STORAGE_BUFFER, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, nullptr);
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
 }
 

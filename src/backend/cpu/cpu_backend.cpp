@@ -12,6 +12,9 @@ void CPUBackend::render(bool accumulate)
     sampleCount++;
     Camera& cam = scene.cam;
 
+    // reset ray count
+    config.totalRayCount = 0;
+
     for(int heightIndex = 0; heightIndex < cam.image_height; heightIndex++)
     {
         for(int widthIndex = 0; widthIndex < cam.image_width; widthIndex++)
@@ -81,10 +84,12 @@ bool CPUBackend::ray_hit(ray& r, hitInfo& hit, uint32_t& entityID)
 }
 
  glm::vec3 CPUBackend::trace(ray& r, int max_bounces)
-{
+{   
     hitInfo hit(r);
     glm::vec3 inLight(0, 0, 0);
 
+    config.totalRayCount++;
+    
     for(int numBounce = 1; numBounce <= max_bounces; numBounce++)
     {       
         uint32_t closestEntity; 

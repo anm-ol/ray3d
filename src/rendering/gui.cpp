@@ -55,6 +55,13 @@ void GUI::renderUI()
     bool needsReset = false;
     int currentBackend = static_cast<int>(config.backendType);
     int currDebugMode = static_cast<int>(config.debugMode);
+    double rayThroughput;
+
+    // frame time is in ms
+    if (config.backendType == Backend::cpu)
+        rayThroughput = config.totalRayCount / config.currFrameTime * 1000.0;
+    if (config.backendType == Backend::opengl)
+        rayThroughput = config.totalRayCount / config.currGpuFrameTime * 1000.0;
 
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always); // top left
     if (ImGui::Begin("Settings", nullptr, flags))
@@ -91,7 +98,7 @@ void GUI::renderUI()
             ImGui::Text("GPU time: %.3f ms", config.currGpuFrameTime);
         }
         
-        ImGui::Text("Ray throughput: %.1f Mrays/s", config.rayThroughput / 1e6);
+        ImGui::Text("Ray throughput: %.3f Mrays/s", rayThroughput/1e6);
 
         ImGui::Separator();
         needsReset |= ImGui::Button("Reset accumulation");

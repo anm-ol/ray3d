@@ -31,7 +31,7 @@ public:
 
 private:
     gpu_Scene g_scene;
-
+    int dispatches = 0;
     ComputeShader shader;
 
     ComputeBuffer accumBuffer;
@@ -40,7 +40,7 @@ private:
     ComputeBuffer bvhBuffer;
     ComputeBuffer triangleBuffer;
     ComputeBuffer materialBuffer;
-    ComputeBuffer rayStatsBuffer;
+    ComputeBuffer rayCountBuffer;
 
     TextureRegister textureRegister;
 
