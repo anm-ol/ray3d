@@ -3,6 +3,7 @@ builds/
 build-release/
 build-debug/
 assets/
+renders/
 .vscode
 models/
 imgui.ini

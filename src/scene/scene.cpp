@@ -9,8 +9,8 @@ Scene::Scene()
     float ar = 9/16.0f;
     float f = 1.0f;
     // Very dim blue sky: keeps shadows from going pure black
-    skybox.setTexture(glm::vec3(0.02f, 0.025f, 0.045f));
-    cam = Camera(f, ar, 80, 800);
+    skybox.setTexture(glm::vec3(0.6863f));
+    cam = Camera(f, ar, 60, 800);
 
     materials.clear();
     entities.clear();

@@ -85,7 +85,7 @@ void GUI::renderUI()
         needsReset |= ImGui::Checkbox("Antialiasing", &scene.cam.antialiasing);
 
         ImGui::SeparatorText("Skybox");
-        needsReset |= ImGui::ColorEdit3("Light", glm::value_ptr(scene.skybox.envLight), ImGuiColorEditFlags_NoInputs);
+        needsReset |= ImGui::ColorEdit3("Light", glm::value_ptr(scene.skybox.envLight));
         needsReset |= ImGui::DragFloat("Rotation", &scene.skybox.rotation_angle, 0.2f, 0.0f, 360.0f, "%.1f", ImGuiSliderFlags_NoInput);
 
         ImGui::SeparatorText("Performance");
@@ -97,11 +97,20 @@ void GUI::renderUI()
         {
             ImGui::Text("GPU time: %.3f ms", config.currGpuFrameTime);
         }
-        
+ 
         ImGui::Text("Ray throughput: %.3f Mrays/s", rayThroughput/1e6);
 
         ImGui::Separator();
         needsReset |= ImGui::Button("Reset accumulation");
+
+        if (ImGui::Button("Save render"))
+        {
+            std::filesystem::create_directories("renders");
+            std::time_t now = std::time(nullptr);
+            std::stringstream ss;
+            ss << std::put_time(std::localtime(&now), "renders/render_%Y%m%d_%H%M%S.png");
+            m_Renderer.saveFrame(ss.str());
+        }
     }
     ImGui::End();   // always call, even if Begin returned false
 

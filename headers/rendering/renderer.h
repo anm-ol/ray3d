@@ -14,6 +14,7 @@
 #include "backend/opengl/opengl_backend.h"
 #include "scene/scene.h"
 
+
 // forward declare gui
 class GUI;
 
@@ -48,6 +49,8 @@ public:
     void setBackend(Backend type);
 
     void reset();
+
+    void saveFrame(const std::string& filename);
 
 private:
     std::unique_ptr<GUI> m_Gui;  

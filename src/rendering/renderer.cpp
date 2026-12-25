@@ -1,6 +1,9 @@
 #include "rendering/renderer.h"
 #include "rendering/gui.h"
 
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include "stb_image_write.h"
+
 
 renderer::renderer(Scene& scene, RenderConfig config) 
 : scene(scene), config(config)
@@ -179,6 +182,17 @@ void renderer::reset()
     renderBackend->reset();
 }
 
+void renderer::saveFrame(const std::string &filename)
+{
+    std::vector<float> pixels(width * height * 4);
+ 
+    // directly read pixels with pre-applied tone-mapping and gamma correction
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+    
+    stbi_flip_vertically_on_write(true);
+    stbi_write_png(filename.c_str(), width, height, 4, pixels.data(), width * 4);
+}
+
 void mouseCallback(GLFWwindow* window, double xpos, double ypos)
 {   
     static bool firstMouse = true;
@@ -215,7 +229,6 @@ void resizeCallback(GLFWwindow* window, int width, int height)
     windowUser->height = height;
     windowUser->onResize();
 }
-
 
 renderer::~renderer() 
 {       

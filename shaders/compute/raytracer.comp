@@ -114,7 +114,7 @@ struct Material
 #define MAX_TEXTURES 16
 layout(binding = 0) uniform sampler2D textures[MAX_TEXTURES];
 
-// output
+// output image texture
 layout(rgba32f, binding = 0) uniform writeonly image2D outputImage;
 
 // buffers
