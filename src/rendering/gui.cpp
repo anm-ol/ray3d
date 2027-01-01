@@ -79,6 +79,16 @@ void GUI::renderUI()
             config.debugMode = static_cast<DebugMode>(currDebugMode);
             needsReset = true;
         }
+        if (config.debugMode == DebugMode::box_tests || config.debugMode == DebugMode::combined_tests)
+        {
+            ImGui::SliderInt("Box-tests clamp", &config.boxTestsClamp, 1, 2000);
+            needsReset = true;
+        }
+        if (config.debugMode == DebugMode::triangle_tests || config.debugMode == DebugMode::combined_tests)
+        {
+            ImGui::SliderInt("Triangle-tests clamp", &config.triangleTestsClamp, 1, 2000);
+            needsReset = true;
+        }
 
         needsReset |= ImGui::SliderInt("Max bounces", max_bounces, 1, 20, "%d", ImGuiSliderFlags_NoInput);
         needsReset |= ImGui::SliderInt("Samples per frame", num_samples, 1, 20, "%d", ImGuiSliderFlags_NoInput);
@@ -97,19 +107,23 @@ void GUI::renderUI()
         {
             ImGui::Text("GPU time: %.3f ms", config.currGpuFrameTime);
         }
- 
         ImGui::Text("Ray throughput: %.3f Mrays/s", rayThroughput/1e6);
 
         ImGui::Separator();
-        needsReset |= ImGui::Button("Reset accumulation");
+        if (ImGui::Button("Reset")) 
+        {
+            needsReset = true;
+        }
 
         if (ImGui::Button("Save render"))
         {
+            // create timestamp based file path
             std::filesystem::create_directories("renders");
             std::time_t now = std::time(nullptr);
-            std::stringstream ss;
-            ss << std::put_time(std::localtime(&now), "renders/render_%Y%m%d_%H%M%S.png");
-            m_Renderer.saveFrame(ss.str());
+            std::stringstream file_path;
+            file_path << std::put_time(std::localtime(&now), "renders/render_%Y%m%d_%H%M%S.png");
+            
+            m_Renderer.saveFrame(file_path.str());
         }
     }
     ImGui::End();   // always call, even if Begin returned false

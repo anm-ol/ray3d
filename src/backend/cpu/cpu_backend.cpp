@@ -9,7 +9,9 @@ CPUBackend::CPUBackend(Scene &scene, RenderConfig& config) : RenderBackend(scene
 
 void CPUBackend::render(bool accumulate)
 {      
-    sampleCount++;
+    if (!accumulate)
+        reset();
+
     Camera& cam = scene.cam;
 
     // reset ray count
@@ -20,10 +22,13 @@ void CPUBackend::render(bool accumulate)
         for(int widthIndex = 0; widthIndex < cam.image_width; widthIndex++)
         {
             int i = heightIndex * cam.image_width + widthIndex;
-            ray r = cam.getRay(widthIndex, heightIndex);
             glm::vec4 pixelColor = glm::vec4(0);
-            for(int j=0; j< config.num_samples; j++)
+
+            for(int j = 0; j < config.num_samples; j++)
+            {
+                ray r = cam.getRay(widthIndex, heightIndex);
                 pixelColor += glm::vec4(trace(r, config.max_bounces), 1.0);
+            }
 
             pixelColor /= float(config.num_samples);
             pixelColor.w = 1.0;
@@ -40,8 +45,8 @@ void CPUBackend::render(bool accumulate)
             }
         }
     }
-    if (!accumulate)
-        sampleCount = 0;
+
+    sampleCount++;
 }
 
 void CPUBackend::reset() 
@@ -54,7 +59,9 @@ void CPUBackend::reset()
 
 void CPUBackend::resize(int width, int height)
 {
+    accumPixels.resize(width * height);
     pixels.resize(width * height);
+    sampleCount = 0;
 }
 
 void* CPUBackend::getPixels()
@@ -65,10 +72,11 @@ void* CPUBackend::getPixels()
 bool CPUBackend::ray_hit(ray& r, hitInfo& hit, uint32_t& entityID)
 {
     float last_t;
-    for(size_t i = 0; i< scene.entities.size(); i++)
+    for(size_t i = 0; i 
+        < scene.entities.size(); i++)
     {   
         last_t = hit.closest_t;
-        auto e = scene.entities[i];
+        auto& e = scene.entities[i];
         if(e->ray_hit(r, hit))
         {
             if(last_t != hit.closest_t)
@@ -90,7 +98,7 @@ bool CPUBackend::ray_hit(ray& r, hitInfo& hit, uint32_t& entityID)
 
     config.totalRayCount++;
     
-    for(int numBounce = 1; numBounce <= max_bounces; numBounce++)
+    for(int numBounce = 0; numBounce < max_bounces; numBounce++)
     {       
         uint32_t closestEntity; 
         if(!ray_hit(hit.r_in, hit, closestEntity))
@@ -100,7 +108,7 @@ bool CPUBackend::ray_hit(ray& r, hitInfo& hit, uint32_t& entityID)
 
         }  
         auto materialID = scene.entities[closestEntity]->materialID;
-        auto material = scene.materials[materialID];
+        auto& material = scene.materials[materialID];
 
         // Evaluate material properties at the intersection UV
         glm::vec3 albedo = material.getBaseColor(hit.uv);
@@ -130,4 +138,3 @@ bool CPUBackend::ray_hit(ray& r, hitInfo& hit, uint32_t& entityID)
     }
     return inLight;
 }
-

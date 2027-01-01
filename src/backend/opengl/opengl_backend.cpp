@@ -1,7 +1,5 @@
 #include "backend/opengl/opengl_backend.h"
 
-#include <iostream>
-
 OpenGLBackend::OpenGLBackend(Scene& scene, RenderConfig& config) : RenderBackend(scene, config)
 {   
     // init render query (gpu profiling)
@@ -34,7 +32,6 @@ void OpenGLBackend::loadScene()
     bvhBuffer.init(g_scene.bvhNodes.data(), g_scene.bvhNodes.size() * sizeof(gpu_BVHNode));
     triangleBuffer.init(g_scene.triangles.data(), g_scene.triangles.size() * sizeof(gpu_Triangle));
     materialBuffer.init(g_scene.materials.data(), g_scene.materials.size() * sizeof(gpu_Material));
-
     rayCountBuffer.init(sizeof(uint32_t));
 
     // upload textures
@@ -68,6 +65,9 @@ void OpenGLBackend::render(bool accumulate)
     shader.setFloat("u_SkyboxRotation", scene.skybox.getRotation());
 
     shader.setInt("u_DebugMode", static_cast<int>(config.debugMode));
+    shader.setInt("u_BoxTestsClamp", config.boxTestsClamp);
+    shader.setInt("u_TriangleTestsClamp", config.triangleTestsClamp);
+
 
     // bind buffers
     accumBuffer.bind(1);

@@ -6,6 +6,13 @@
 
 #include "core/texture.h"
 
+enum class MaterialType
+{
+    Diffuse = 0,
+    // Metal,
+    Glass = 1
+};
+
 struct Material
 {
     glm::vec3 baseColorFactor{1.0f};
@@ -14,8 +21,11 @@ struct Material
     glm::vec3 emissiveFactor{0.0f};
     float emissiveStrength = 1.0f;
 
-    // float indexOfRefraction = 1.0f;
-    
+    float ior = 1.0f;
+    glm::vec3 absorptionFactor{0.0f};
+    glm::vec3 absorptionStrength{0.0f};
+    MaterialType materialType = MaterialType::Diffuse;
+
     std::shared_ptr<Texture> baseColorTexture;
     std::shared_ptr<Texture> metallicTexture;
     std::shared_ptr<Texture> roughnessTexture;
@@ -70,5 +80,53 @@ struct Material
 
         auto outDir = glm::mix(specularDir, diffuseDir, roughness); 
         hit.r_out = ray(orig, outDir);  
+    }
+
+    void glass(hitInfo& hit)
+    {
+        glm::vec3 I = glm::normalize(hit.r_in.dir);
+        glm::vec3 N = glm::normalize(hit.hitNormal);
+
+        float ior = 1.5f;
+        float eta = 1.0f / ior;
+
+        float cosTheta = glm::dot(-I, N);
+
+        // Ray is exiting the glass
+        if (cosTheta < 0.0f)
+        {
+            N = -N;
+            eta = ior;
+            cosTheta = -cosTheta;
+        }
+
+        cosTheta = glm::clamp(cosTheta, 0.0f, 1.0f);
+
+        glm::vec3 reflected = glm::reflect(I, N);
+        glm::vec3 refracted = glm::refract(I, N, eta);
+
+        // Schlick approximation
+        float r0 = (1.0f - ior) / (1.0f + ior);
+        r0 *= r0;
+
+        float fresnel = r0 + (1.0f - r0) *
+                        pow(1.0f - cosTheta, 5.0f);
+
+        // Total internal reflection
+        if (glm::dot(refracted, refracted) < 0.0001f ||
+            glm::linearRand(0.0f, 1.0f) < fresnel)
+        {
+            hit.r_out = ray(
+                hit.hitPoint + N * 0.001f,
+                reflected
+            );
+        }
+        else
+        {
+            hit.r_out = ray(
+                hit.hitPoint - N * 0.001f,
+                refracted
+            );
+        }
     }
 };

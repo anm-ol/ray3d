@@ -108,7 +108,7 @@ void renderer::render()
         auto t1 = std::chrono::high_resolution_clock::now();
 
         config.currFrameTime = std::chrono::duration<float,std::milli>(t1-t0).count();
-        
+
         // update gui
         m_Gui->initFrame();
         m_Gui->renderUI();

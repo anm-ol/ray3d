@@ -41,6 +41,11 @@ struct gpu_Material
     glm::vec4 baseColor; 
     glm::vec4 emission; 
     glm::vec4 metallicRoughness; 
+
+    glm::vec4 properties;
+    glm::vec4 absorptionFactor;
+    glm::vec4 absorptionStrength;
+
     glm::ivec4 textureIDs;
 };
 
@@ -88,6 +93,10 @@ struct gpu_Scene
         // y = roughness
         // z = metallic
 
+    // properties
+        // x = flag (0 = diffuse, 1 = glass)
+        // y = ior
+
     // textureIDs
         // x = baseColor
         // y = roughness
@@ -125,7 +134,7 @@ inline gpu_BVHNode packBVHNode(BVHNode& node, int32_t tri_offset, int32_t root_o
     int triangleStartIndex = node.isLeafNode() ? tri_offset + node.triangleStartIndex : -1;
     int triangleCount = node.triangleCount;
 
-    g_node.data = glm::vec4(
+    g_node.data = glm::ivec4(
         leftChildIndex,
         rightChildIndex,
         triangleStartIndex, 
@@ -159,9 +168,11 @@ inline gpu_Material packMaterial(Material mat)
     g_mat.emission = glm::vec4(mat.emissiveFactor, mat.emissiveStrength);
     g_mat.metallicRoughness = glm::vec4(0.0f, mat.roughnessFactor, mat.metallicFactor, 0.0f);
 
-    // TODO
+    g_mat.absorptionFactor = glm::vec4(mat.absorptionFactor, 0.0f);
+    g_mat.absorptionStrength = glm::vec4(mat.absorptionStrength, 0.0f);
+    g_mat.properties = glm::vec4(mat.materialType, mat.ior, 0, 0);
 
-    return g_mat;
+    return g_mat;   
 }
 
 inline gpu_Scene parseScene(Scene& scene, TextureRegister& registry)
@@ -189,7 +200,7 @@ inline gpu_Scene parseScene(Scene& scene, TextureRegister& registry)
             }
             if (mesh->bvh != nullptr)
             {  
-                for (auto node : mesh->bvh->getNodes())
+                for (auto& node : mesh->bvh->getNodes())
                 {
                     g_scene.bvhNodes.push_back(packBVHNode(node, triangle_offset, bvhRoot_offset));
                 }

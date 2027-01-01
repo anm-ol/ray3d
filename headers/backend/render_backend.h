@@ -13,6 +13,9 @@ struct RenderConfig
     double currGpuFrameTime = 0.0;
     double totalRayCount = 0;
 
+    int triangleTestsClamp = 50;
+    int boxTestsClamp = 100;
+
     Backend backendType = Backend::opengl;
     DebugMode debugMode = DebugMode::none;
 };

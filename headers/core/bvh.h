@@ -38,9 +38,8 @@ class BVH
 public:
     BVH(std::vector<Triangle>& triangles, int depth);
     bool ray_hit(ray& r, hitInfo& hit);
-
-    BVHNode getRootNode() { return nodes[0]; }
-    std::vector<BVHNode> getNodes() {return nodes; }
+    
+    std::vector<BVHNode>& getNodes() {return nodes; }
 
 private:
     std::vector<Triangle>& triangles;

@@ -70,7 +70,7 @@ class Mesh : public Entity {
 public:
     Transform transform;
     std::vector<Triangle> triangles;
-    std::unique_ptr<BVH> bvh;
+    std::unique_ptr<BVH> bvh; // BLAS 
 
     ~Mesh() override;
     Mesh(std::vector<Triangle> triangles, Transform transform = Transform{});
@@ -79,5 +79,5 @@ public:
     bool ray_hit(ray& r, hitInfo& hit) override;
 
     bool useBVH = true;
-    int bvhDepth = 64;
+    int bvhDepth = 32;
 };

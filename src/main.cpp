@@ -14,8 +14,8 @@ static void addQuad(Scene& scene, glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::ve
     std::vector<Triangle> triangles;
     triangles.emplace_back(a, b, c);
     triangles.emplace_back(a, c, d);
+
     auto mesh = std::make_shared<Mesh>(std::move(triangles));
-    
     mesh->materialID = materialID;
 
     scene.entities.push_back(mesh);
@@ -54,12 +54,13 @@ void setCornellBox(Scene& scene)
 {
     scene.entities.clear();
     scene.materials.clear();
-    scene.skybox.setTexture("assets/skyboxes/kloofendal_48d_partly_cloudy_puresky_2k.hdr");
+    // scene.skybox.setTexture("assets/skyboxes/kloofendal_48d_partly_cloudy_puresky_2k.hdr");
+    scene.skybox.setTexture(glm::vec3(0));
 
     scene.cam = Camera(1.0f, 1.0f, 38.0f, 640);
     scene.cam.setPosition(glm::vec3(0.0f, 0.05f, -3.8f));
 
-    enum : uint32_t { WHITE = 0, RED, GREEN, LIGHT, SHINY, CART };
+    enum : uint32_t { WHITE = 0, RED, GREEN, LIGHT, SHINY };
     scene.materials.push_back(Material(glm::vec3(0.73f), 0.0f, 1.0f));
     scene.materials.push_back(Material(glm::vec3(0.65f, 0.05f, 0.05f), 0.0f, 1.0f));
     scene.materials.push_back(Material(glm::vec3(0.12f, 0.45f, 0.15f), 0.0f, 1.0f));
@@ -77,30 +78,31 @@ void setCornellBox(Scene& scene)
     const float ly = 0.98f, ls = 0.24f;
     addQuad(scene, {-ls, ly, 1 - ls}, {ls, ly, 1 - ls}, {ls, ly, 1 + ls}, {-ls, ly, 1 + ls}, LIGHT);
 
-    Material cartMaterial(
-        glm::vec3(0.62f, 0.58f, 0.5f),
-        0.35f,
-        0.55f
-    );
-    cartMaterial.baseColorTexture = std::make_shared<Texture>("assets/models/tool_cart_diff_1k.png");
-    cartMaterial.roughnessTexture = std::make_shared<Texture>("assets/models/tool_cart_rough_1k.png");
-    scene.materials.push_back(cartMaterial);
+    Transform t(
+        glm::vec3(0.0f,-0.30f, 0.98f),
+        glm::vec3(0, -45, 0),
+        glm::vec3(0.6f)
+    ); 
 
-    Transform cartTransform(
-        glm::vec3(-0.62f, -0.997f, 0.98f),
-        glm::vec3(0.0f, 20.0f, 0.0f),
-        glm::vec3(0.72f)
-    );
-    auto cart = std::make_shared<Mesh>("assets/models/tool_cart_1k.obj", cartTransform);
-    cart->materialID = CART;
-    scene.entities.push_back(cart);
+    Material mat{};
+    mat.materialType = MaterialType::Glass;
+    mat.ior = 1.0f;
+    mat.roughnessFactor = 0.0f;
+    mat.absorptionFactor = glm::vec3(0.2, 0.3, 1);
+    mat.absorptionStrength = glm::vec3(0.8f);
+    scene.materials.push_back(mat);
+
+    // auto m = std::make_shared<Mesh>("assets/models/Dragon_800K.obj", t);
+    auto s = std::make_shared<Sphere>(glm::vec3(0.0f), 0.6f);
+    s->materialID = 5;
+    scene.entities.push_back(s);
 }
 
 int main()
 {
     Scene scene = Scene();
     // setCornellBox(scene);
-    
+
     RenderConfig config{};
     config.backendType = Backend::opengl;
 

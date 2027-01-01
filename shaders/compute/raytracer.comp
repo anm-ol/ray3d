@@ -5,7 +5,7 @@ layout(local_size_x = 16, local_size_y = 16) in;
 // constants
 const float PI = 3.14159265358979323846;
 const float INF = 1e30;
-const float EPSILON = 1e-7;
+const float EPSILON = 1e-3;
 
 // structs
 struct Ray
@@ -25,7 +25,7 @@ struct hitInfo
     vec2 uv;
 
     float closest_t;
-
+    bool isBackFace;
     uint materialID;
 };
 
@@ -33,9 +33,6 @@ struct DebugStats
 {
     int triangleTests;
     int boxTests;
-
-    int triangleTestsClamp;
-    int boxTestsClamp;
 };
 
 // gpu_Sphere
@@ -69,6 +66,10 @@ struct DebugStats
     // metallicRoughness
         // y = roughness
         // z = metallic
+
+    // properties
+        // x = flag (0 = diffuse, 1 = glass)
+        // y = ior
 
     // textureIDs
         // x = baseColor
@@ -107,6 +108,11 @@ struct Material
     vec4 baseColor; 
     vec4 emission;  
     vec4 metallicRoughness;
+
+    vec4 properties;
+    vec4 absorptionFactor;
+    vec4 absorptionStrength;
+
     ivec4 textureIDs;
 };
 
@@ -142,7 +148,7 @@ layout(std430, binding = 6) readonly buffer materialBuffer {
     Material materials[];
 };
 
-layout(std430, binding = 7) buffer RayStats {
+layout(std430, binding = 7) buffer rayCountBuffer {
     uint totalRays;
 };
 
@@ -167,6 +173,8 @@ uniform int u_MaxBounces;
 uniform int u_NumSamples;
 
 uniform int u_DebugMode; // debugging
+uniform int u_BoxTestsClamp;
+uniform int u_TriangleTestsClamp;
 
 // DEBUG MODES
     // 0 -> None
@@ -303,17 +311,81 @@ Ray getRay(ivec2 pixel, inout uint seed)
     return ray;
 }
 
+float CalculateReflectanceWeight(vec3 in_dir, vec3 normal, float iorA, float iorB)
+{
+    float refractRatio = iorA / iorB;
+    float cosAngleIn = -dot(in_dir, normal);
+    float sinSqrAngleOfRefraction = refractRatio * refractRatio * (1 - cosAngleIn * cosAngleIn);
+    if (sinSqrAngleOfRefraction >= 1) return 1; // Ray is fully reflected, no refraction occurs
+
+    float cosAngleOfRefraction = sqrt(1 - sinSqrAngleOfRefraction);
+    float denominatorPerpendicular = iorA * cosAngleIn + iorB * cosAngleOfRefraction;
+    float denominatorParallel = iorA * cosAngleIn + iorB * cosAngleOfRefraction;
+
+    if (min(denominatorPerpendicular, denominatorParallel) < EPSILON) return 1;
+
+    // Perpendicular polarization
+    float rPerpendicular = (iorA * cosAngleIn - iorB * cosAngleOfRefraction) / denominatorPerpendicular;
+    rPerpendicular *= rPerpendicular;
+    // Parallel polarization
+    float rParallel = (iorB * cosAngleIn - iorA * cosAngleOfRefraction) / denominatorParallel;
+    rParallel *= rParallel;
+
+    // Return the average of the perpendicular and parallel polarizations
+    return (rPerpendicular + rParallel) / 2;
+}
+
 void scatter(inout hitInfo hit, Material mat, inout uint seed)
 {
-    vec3 orig = hit.hitPoint + 0.01 * hit.hitNormal;
-    vec3 diffuseDir = sphericalRand(seed) + hit.hitNormal;
-    vec3 specularDir = reflect(hit.r_in.dir, hit.hitNormal);
-    
-    float roughness = getRoughness(mat, hit.uv);
-    vec3 outDir = normalize(mix(specularDir, diffuseDir, roughness));
-    
-    hit.r_out = Ray(orig, outDir);
-    hit.closest_t = INF;
+    int materialType = int(mat.properties.x);
+
+    if (materialType == 0) // diffuse
+    {
+        vec3 orig = hit.hitPoint + 0.0001 * hit.hitNormal;
+        vec3 diffuseDir = sphericalRand(seed) + hit.hitNormal;
+        vec3 specularDir = reflect(hit.r_in.dir, hit.hitNormal);
+        
+        float roughness = getRoughness(mat, hit.uv);
+        vec3 outDir = normalize(mix(specularDir, diffuseDir, roughness));
+        
+        hit.rayColor *= getBaseColor(mat, hit.uv);
+        hit.r_out = Ray(orig, outDir);
+    }
+
+    else if (materialType == 1) // glass
+    {
+        if (hit.isBackFace) 
+            hit.rayColor *= exp(-mat.absorptionFactor.rgb * mat.absorptionStrength.rgb);
+
+        vec3 orig = hit.hitPoint + 0.0001 * hit.hitNormal;
+
+        float ior = mat.properties.y;
+        float iorCurrent = hit.isBackFace ? ior : 1.0;
+        float iorNext = hit.isBackFace ? 1.0 : ior;
+        float iorRatio = iorCurrent / iorNext;
+
+        vec3 reflectedRay = reflect(hit.r_in.dir, hit.hitNormal);
+        vec3 refractedRay = refract(hit.r_in.dir, hit.hitNormal, iorRatio);
+
+        float reflectWeight = CalculateReflectanceWeight(hit.r_in.dir, hit.hitNormal, iorCurrent, iorNext);
+        float refractWeight = 1.0 - reflectWeight;
+
+        // cosine weighted hemispherical sampling
+        vec3 diffuseDir = sphericalRand(seed);
+
+        // Randomize the reflect/refract directions based on smoothness for a frosted effect
+        float roughness = getRoughness(mat, hit.uv);
+        reflectedRay = normalize(mix(reflectedRay, diffuseDir, roughness));
+        refractedRay = normalize(mix(refractedRay, -diffuseDir, roughness));
+
+        vec3 outDir;
+        if (random(seed) < reflectWeight)
+            outDir = reflectedRay;
+        else
+            outDir = refractedRay;
+
+        hit.r_out = Ray(orig, outDir);
+    }
 }
 
 bool RaySphere(Ray r, Sphere s, inout hitInfo hit)
@@ -337,15 +409,17 @@ bool RaySphere(Ray r, Sphere s, inout hitInfo hit)
     float t1 = (b - sqrtD) / a;
     float t2 = (b + sqrtD) / a;
 
-    float t = t1 > 0.001 ? t1 : t2;
+    float t = t1 > EPSILON ? t1 : t2;
 
-    if (t > 0.001 && t < hit.closest_t)
+    if (t > EPSILON && t < hit.closest_t)
     {
         hit.closest_t = t;
         hit.hitPoint = r.orig + t * r.dir;
 
         vec3 n = normalize(hit.hitPoint - center);
-        hit.hitNormal = n;
+
+        hit.isBackFace = dot(r.dir, n) > 0.0;
+        hit.hitNormal = hit.isBackFace ? -n : n;
 
         hit.materialID = s.data.x;
 
@@ -408,17 +482,21 @@ bool RayTriangle(Ray ray, Triangle tri, inout hitInfo hit)
     // Update hit information
     hit.closest_t = t;
     hit.hitPoint = ray.orig + t * ray.dir;
+    hit.isBackFace = det < 0.0f;
 
     // set normals
+    vec3 normal;
+
     if (hasVertexNormals)
     {
-        hit.hitNormal = (1.0 - u - v) * normals[0] + u * normals[1] + v * normals[2];
+        normal = (1.0 - u - v) * normals[0] + u * normals[1] + v * normals[2];
     }
     else 
     {
-        vec3 faceNormal = normalize(cross(edge1, edge2));
-        hit.hitNormal = faceNormal;
+        normal = cross(edge1, edge2);
     }
+    
+    hit.hitNormal = normalize(sign(det) * normal);
 
     // set uvs
     hit.uv = (1.0 - u - v) * uvs[0] + u * uvs[1] + v * uvs[2];
@@ -546,7 +624,6 @@ bool RayMesh(Ray r, MeshInfo mesh, inout hitInfo hit, inout DebugStats stats)
         hit.hitPoint = vec3(mesh.model * vec4(hit.hitPoint, 1.0));
         hit.hitNormal = normalize(transpose(mat3(mesh.invModel)) * hit.hitNormal);
     }
-
     return hitAnything;
 }
 
@@ -604,23 +681,22 @@ vec3 tracePath(Ray ray, int maxBounces, inout uint seed, inout DebugStats stats)
         if (u_DebugMode == 4)
             return vec3(1.0 / (1.0 + hit.closest_t));
         if (u_DebugMode == 5)
-            return vec3(clamp(float(stats.boxTests) / stats.boxTestsClamp, 0.0, 1.0));
+            return vec3(0, 0, clamp(float(stats.boxTests) / u_BoxTestsClamp, 0.0, 1.0));
         if (u_DebugMode == 6)
-            return vec3(clamp(float(stats.triangleTests) / stats.triangleTestsClamp, 0.0, 1.0));
+            return vec3(clamp(float(stats.triangleTests) / u_TriangleTestsClamp, 0.0, 1.0), 0, 0);
         if (u_DebugMode == 7)
         {
-            float boxTests = clamp(float(stats.boxTests) / stats.boxTestsClamp, 0.0, 1.0);
-            float triangleTests = clamp(float(stats.triangleTests) / stats.triangleTestsClamp, 0.0, 1.0);
+            float boxTests = clamp(float(stats.boxTests) / u_BoxTestsClamp, 0.0, 1.0);
+            float triangleTests = clamp(float(stats.triangleTests) / u_TriangleTestsClamp, 0.0, 1.0);
             return vec3(triangleTests, 0, boxTests);
         }
-        
-        scatter(hit, mat, seed);
 
+        scatter(hit, mat, seed);
         inLight += emission * hit.rayColor;
-        hit.rayColor *= albedo;
 
         // after scatter
         hit.r_in = hit.r_out;
+        hit.closest_t = INF;
     }
     return inLight;
 }
@@ -650,8 +726,6 @@ void main()
         DebugStats stats;
         stats.boxTests = 0;
         stats.triangleTests = 0;
-        stats.triangleTestsClamp = 50;
-        stats.boxTestsClamp = 100;
 
         Ray ray = getRay(pixel, seed);
         pixelColor += tracePath(ray, u_MaxBounces, seed, stats); 
