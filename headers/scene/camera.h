@@ -1,7 +1,10 @@
 #pragma once
+
+#include <glm/gtc/random.hpp>
 #include <glm/glm.hpp>
 #include <vector>
-#include "ray.h"
+
+#include "core/ray.h"
 
 class Camera
 {
@@ -10,7 +13,7 @@ public:
     float pixelWidth, pixelHeight;
 
     float pitch, yaw;
-
+    bool antialiasing;
     glm::vec3 pixelX, pixelY;
     int image_height, image_width;
 
@@ -24,6 +27,9 @@ public:
     void setPosition(glm::vec3 pos);
     void setOrientation();
     void processCameraMovement(float xoffset, float yoffset);
+
+    void updateViewport();
+    void resize(int width, int height);
 
     ray getRay(int width, int height);
 };

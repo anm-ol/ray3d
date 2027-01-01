@@ -1,12 +1,16 @@
 build/
 builds/
 build-release/
+build-debug/
 assets/
+renders/
 .vscode
 models/
+imgui.ini
 
 # Local image assets.
 /assets/
 
 # Local experiments.
 /test/
+imgui.ini
