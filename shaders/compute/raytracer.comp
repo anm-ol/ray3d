@@ -320,7 +320,7 @@ float CalculateReflectanceWeight(vec3 in_dir, vec3 normal, float iorA, float ior
 
     float cosAngleOfRefraction = sqrt(1 - sinSqrAngleOfRefraction);
     float denominatorPerpendicular = iorA * cosAngleIn + iorB * cosAngleOfRefraction;
-    float denominatorParallel = iorA * cosAngleIn + iorB * cosAngleOfRefraction;
+    float denominatorParallel = iorB * cosAngleIn + iorA * cosAngleOfRefraction;
 
     if (min(denominatorPerpendicular, denominatorParallel) < EPSILON) return 1;
 
@@ -454,27 +454,28 @@ bool RayTriangle(Ray ray, Triangle tri, inout hitInfo hit)
     vec3 edge2 = vertices[2] - vertices[0];
 
     vec3 h = cross(ray.dir, edge2);
+
     float det = dot(edge1, h);
+    float inv = 1.0 / det;
 
     // Ray is parallel to triangle
     if (abs(det) < EPSILON)
         return false;
 
-    float f = 1.0 / det;
     
     vec3 s = ray.orig - vertices[0];
-    float u = f * dot(s, h);
+    float u = inv * dot(s, h);
 
     if (u < -EPSILON || u - 1.0 > EPSILON)
         return false;
 
      vec3 q = cross(s, edge1);
-    float v = f * dot(ray.dir, q);
+    float v = inv * dot(ray.dir, q);
 
     if (v < -EPSILON || u + v - 1.0 > EPSILON)
         return false;
 
-    float t = f * dot(edge2, q);
+    float t = inv * dot(edge2, q);
 
     if (t <= EPSILON || t >= hit.closest_t)
         return false;
@@ -670,6 +671,19 @@ vec3 tracePath(Ray ray, int maxBounces, inout uint seed, inout DebugStats stats)
         Material mat = materials[hit.materialID];
         vec3 albedo = getBaseColor(mat, hit.uv);
         vec3 emission = getEmission(mat, hit.uv);
+
+        // IOR 1 glass does not bend or reflect light. Continue through its
+        // boundary without spending a path bounce; preserve absorption on exit.
+        if (int(mat.properties.x) == 1 && abs(mat.properties.y - 1.0) < EPSILON)
+        {
+            if (hit.isBackFace)
+                hit.rayColor *= exp(-mat.absorptionFactor.rgb * mat.absorptionStrength.rgb);
+
+            hit.r_in = Ray(hit.hitPoint + 2.0 * EPSILON * hit.r_in.dir, hit.r_in.dir);
+            hit.closest_t = INF;
+            bounce--;
+            continue;
+        }
 
         // DEBUG MODES
         if (u_DebugMode == 1)

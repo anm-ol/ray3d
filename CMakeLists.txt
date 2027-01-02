@@ -53,12 +53,21 @@ target_sources(
     ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
 )
 
+FetchContent_Declare(
+  yaml-cpp
+  GIT_REPOSITORY https://github.com/jbeder/yaml-cpp.git
+  GIT_TAG yaml-cpp-0.9.0 
+)
+
+FetchContent_MakeAvailable(yaml-cpp)
+
 find_package(OpenGL REQUIRED)
 target_link_libraries(
     imgui 
     PUBLIC 
     glfw
     OpenGL::GL
+    yaml-cpp::yaml-cpp
 )
 
 if(UNIX AND NOT APPLE)

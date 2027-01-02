@@ -95,7 +95,7 @@ void GUI::renderUI()
         needsReset |= ImGui::Checkbox("Antialiasing", &scene.cam.antialiasing);
 
         ImGui::SeparatorText("Skybox");
-        needsReset |= ImGui::ColorEdit3("Light", glm::value_ptr(scene.skybox.envLight));
+        needsReset |= ImGui::ColorEdit3("Light", glm::value_ptr(scene.skybox.getEnvLight()));
         needsReset |= ImGui::DragFloat("Rotation", &scene.skybox.rotation_angle, 0.2f, 0.0f, 360.0f, "%.1f", ImGuiSliderFlags_NoInput);
 
         ImGui::SeparatorText("Performance");

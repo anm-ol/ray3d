@@ -61,7 +61,7 @@ void OpenGLBackend::render(bool accumulate)
     shader.setInt("u_NumSamples", config.num_samples);
 
     shader.setInt("u_SkyboxTextureId", g_scene.skyBoxTextureId);
-    shader.setVec3f("u_SkyboxColor", scene.skybox.envLight);
+    shader.setVec3f("u_SkyboxColor", scene.skybox.getEnvLight());
     shader.setFloat("u_SkyboxRotation", scene.skybox.getRotation());
 
     shader.setInt("u_DebugMode", static_cast<int>(config.debugMode));

@@ -11,7 +11,7 @@ Skybox::Skybox(const char* path, float rotation_angle)
     setTexture(path, rotation_angle);
 }
 
-bool Skybox::setTexture(const char* path, float rotation_angle) {
+bool Skybox::setTexture(const std::string& path, float rotation_angle) {
     if (!texture.load(path))
         return false;
 

@@ -9,8 +9,8 @@
 enum class MaterialType
 {
     Diffuse = 0,
-    // Metal,
-    Glass = 1
+    Glass = 1,
+    Emissive = 2,
 };
 
 struct Material

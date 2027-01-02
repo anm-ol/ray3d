@@ -7,6 +7,8 @@
 #define GLM_ENABLE_EXPERIMENTAL
 #include <glm/gtx/string_cast.hpp>
 
+#include <yaml-cpp/yaml.h>
+
 #include "core/entity.h"
 #include "core/texture.h"
 #include "scene/camera.h"
@@ -21,6 +23,8 @@ public:
     Camera cam;
     Skybox skybox;
     
-    Scene();
+    Scene() = default;
+
+    static Scene loadScene(const std::string& file_path);
 };
 

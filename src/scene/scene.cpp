@@ -1,78 +1,147 @@
 #include "scene/scene.h"
 
-#include <cmath>
-
 using namespace std;
 
-Scene::Scene()
+Scene Scene::loadScene(const std::string &file_path)
 {
-    // skybox.setTexture("assets/skyboxes/kloofendal_48d_partly_cloudy_puresky_2k.hdr");
-    skybox.envLight = glm::vec3(0.08f, 0.10f, 0.14f);
-    cam = Camera(1.0f, 9.0f / 16.0f, 45.0f, 800);
-    cam.setPosition(glm::vec3(0.0f, 0.35f, -4.0f));
+    const YAML::Node root = YAML::LoadFile(file_path);
+    Scene scene;
 
-    materials.emplace_back(glm::vec3(1), 10);
-    auto s0 = std::make_shared<Sphere>(glm::vec3(1.0f, 2.0f, 0.0f), 0.45f);
-    s0->materialID = 0;
-    entities.push_back(s0);
-
-    materials.emplace_back(glm::vec3(0.55f, 0.58f, 0.62f), 0.0f, 0.8f);
-    auto addGlassMaterial = [&](const glm::vec3& absorption) {
-        Material glass{};
-        glass.materialType = MaterialType::Glass;
-        glass.ior = 1.5f;
-        glass.roughnessFactor = 0.0f;
-        glass.absorptionFactor = absorption;
-        glass.absorptionStrength = glm::vec3(1.0f);
-        materials.push_back(glass);
-        return static_cast<uint32_t>(materials.size() - 1);
-    };
-
-    const uint32_t redGlass = addGlassMaterial({0.02f, 0.8f, 0.8f});
-    const uint32_t greenGlass = addGlassMaterial({0.8f, 0.02f, 0.8f});
-    const uint32_t blueGlass = addGlassMaterial({0.8f, 0.8f, 0.02f});
-    const uint32_t yellowGlass = addGlassMaterial({0.02f, 0.02f, 0.8f});
-
-    auto floor = std::make_shared<Sphere>(glm::vec3(0.0f, -1001.0f, 0.0f), 1000.0f);
-    floor->materialID = 1;
-    entities.push_back(floor);
-
-    const float sphereRadius = 0.42f;
-    const float sphereY = -1.0f + sphereRadius;
-    const glm::vec3 positions[] = {
-        {-1.2f, sphereY, 0.0f},
-        {-0.4f, sphereY, 0.0f},
-        { 0.4f, sphereY, 0.0f},
-        { 1.2f, sphereY, 0.0f}
-    };
-    const uint32_t glassMaterials[] = {redGlass, greenGlass, blueGlass, yellowGlass};
-    for (int i = 0; i < 4; ++i)
+    auto readVec3 = [](const YAML::Node& node, const glm::vec3& fallback = glm::vec3(0.0f))
     {
-        auto sphere = std::make_shared<Sphere>(positions[i], sphereRadius);
-        sphere->materialID = glassMaterials[i];
-        entities.push_back(sphere);
+        if (!node)
+            return fallback;
+
+        if (!node.IsSequence() || node.size() != 3)
+            throw std::runtime_error("Expected a vec3");
+
+        return glm::vec3(
+            node[0].as<float>(),
+            node[1].as<float>(),
+            node[2].as<float>()
+        );
+    };                              
+
+    // setup camera
+    scene.cam = Camera(1.0f, 9.0f / 16.0f, 45.0f, 800); // provide a default cam
+    scene.cam.setPosition(glm::vec3(0.0f));
+
+    if (const auto camera = root["camera"])
+    {
+        float focal_legnth = camera["focal_legnth"].as<float>(1.0f);
+        float ar = camera["aspect_ratio"].as<float>(9.0f / 16.0f);
+        float fov = camera["fov"].as<float>(45.0f);
+        int image_height = camera["image_height"].as<int>(800);
+
+        scene.cam = Camera(focal_legnth, ar, fov, image_height);
+        scene.cam.setPosition(readVec3(camera["position"]));
     }
 
-    Material mat{};
-    mat.materialType = MaterialType::Glass;
-    mat.ior = 1.5f;
-    mat.absorptionFactor = glm::vec3(0.8f, 0.8f, 0.8f);
-    mat.absorptionStrength = glm::vec3(0.8f);
-    mat.roughnessFactor = 0.0f;
-    materials.push_back(mat);
-    
-    // Continue the original row into an open triangle of same-size balls.
-    const float rackSpacing = sphereRadius * 2.0f;
-    const uint32_t rackMaterials[] = {redGlass, greenGlass, blueGlass, yellowGlass};
-    for (int row = 1; row < 4; ++row)
+    // load materials
+    for (const auto& node : root["materials"])
     {
-        for (int col = 0; col <= row; ++col)
+        const std::string type = node["type"].as<std::string>("diffuse");
+        Material mat;
+        
+        if (type == "diffuse")
         {
-            const float x = (col - row * 0.5f) * rackSpacing;
-            const float z = row * rackSpacing * 0.8660254f;
-            auto sphere = std::make_shared<Sphere>(glm::vec3(x, sphereY, z), sphereRadius);
-            sphere->materialID = rackMaterials[(row + col) % 4];
-            entities.push_back(sphere);
+            mat.materialType = MaterialType::Diffuse;
+            mat.baseColorFactor = readVec3(node["baseColorFactor"], glm::vec3(1));
         }
+        else if (type == "glass")
+        {
+            mat.materialType = MaterialType::Glass;
+            mat.absorptionFactor = readVec3(node["absorptionFactor"]);
+            mat.absorptionStrength = readVec3(node["absorptionStrength"]);
+            mat.ior = node["ior"].as<float>(1.0f);
+        }
+        else if (type == "emissive")
+        {
+            mat.materialType = MaterialType::Emissive;
+            mat.emissiveFactor = readVec3(node["emissiveFactor"]);
+            mat.emissiveStrength = node["emissiveStrength"].as<float>(1.0f);
+        }
+        else
+            throw std::runtime_error("Unknown material type: " + type);
+
+        mat.metallicFactor = node["metallicFactor"].as<float>(0.0f);
+        mat.roughnessFactor = node["roughnessFactor"].as<float>(1.0f);
+
+        // load textures
+        if (const auto textures = node["textures"])
+        {
+            if (textures["baseColor"])
+                mat.baseColorTexture = std::make_shared<Texture>(textures["baseColor"].as<std::string>());
+            if (textures["metallic"])
+                mat.metallicTexture = std::make_shared<Texture>(textures["metallic"].as<std::string>());
+            if (textures["roughness"])
+                mat.roughnessTexture = std::make_shared<Texture>(textures["roughness"].as<std::string>());
+            if (textures["emissive"])
+                mat.emissiveTexture = std::make_shared<Texture>(textures["emissive"].as<std::string>());
+        }
+        
+        scene.materials.push_back(mat);
     }
+
+    // load entities
+    for (const auto& node : root["entities"])
+    {
+        const std::string type = node["type"].as<std::string>();
+
+        glm::vec3 pos = readVec3(node["pos"]);
+        glm::vec3 rot = readVec3(node["rot"]);
+        glm::vec3 scale = readVec3(node["scale"], glm::vec3(1.0f));
+
+        uint32_t materialID = node["materialID"].as<uint32_t>(0);
+
+        if (materialID >= scene.materials.size())
+            throw std::runtime_error("Entity material index is out of range");
+
+        if (type == "sphere")
+        {
+            float radius = node["radius"].as<float>(1.0f);
+            auto sphere = std::make_shared<Sphere>(pos, radius);
+            sphere->materialID = materialID;
+            
+            scene.entities.push_back(sphere);
+        }
+        else if (type == "mesh")
+        {
+            const auto& mesh_file = node["file"].as<std::string>();
+            Transform t {pos, rot, scale};
+            auto mesh = std::make_shared<Mesh>(mesh_file, t);
+            mesh->materialID = materialID;
+
+            scene.entities.push_back(mesh);
+        }
+        else if (type == "quad")
+        {
+            glm::vec3 a = readVec3(node["a"]);
+            glm::vec3 b = readVec3(node["b"]);
+            glm::vec3 c = readVec3(node["c"]);
+            glm::vec3 d = readVec3(node["d"]);
+
+            std::vector<Triangle> triangles;
+            triangles.emplace_back(a, b, c);
+            triangles.emplace_back(a, c, d);
+
+            auto mesh = std::make_shared<Mesh>(std::move(triangles));
+            mesh->materialID = materialID;
+
+            scene.entities.push_back(mesh);
+        }
+        else
+            throw std::runtime_error("Unknown entity type: " + type);
+    }
+
+    // load skybox
+    if (const auto skybox = root["skybox"])
+    {
+        if (skybox["env_light"])
+            scene.skybox.setTexture(readVec3(skybox["env_light"]));
+        if (skybox["texture"])
+            scene.skybox.setTexture(skybox["texture"].as<std::string>());
+    }
+
+    return scene;
 }

@@ -3,7 +3,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 
-Texture::Texture(const char* file) {
+Texture::Texture(const std::string& file) {
     load(file);
 }
 
@@ -21,12 +21,12 @@ bool Texture::isEmpty() const
     return data.size() < needed;
 }
 
-bool Texture::load(const char* file) {
+bool Texture::load(const std::string& file) {
     int width = 0, height = 0, channels = 0;
     int desired_channels = 4;
 
     stbi_set_flip_vertically_on_load(true);
-    float* loaded = stbi_loadf(file, &width, &height, &channels, desired_channels);
+    float* loaded = stbi_loadf(file.c_str(), &width, &height, &channels, desired_channels);
 
     if (loaded == nullptr)
     {

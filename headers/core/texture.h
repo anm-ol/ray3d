@@ -8,10 +8,10 @@
     
 struct Texture {
     Texture() = default;
-    Texture(const char* file);
+    Texture(const std::string& file);
 
     bool isEmpty() const;
-    bool load(const char* file);
+    bool load(const std::string& file);
     void clear();
 
     glm::vec4 sample(float u , float v, bool repeatU = true) const;

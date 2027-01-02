@@ -11,14 +11,15 @@ public:
 
     Skybox();
     Skybox(const char* path, float rotation_angle);
-    bool setTexture(const char* path, float rotation_angle = 0.0f);
+    bool setTexture(const std::string& path, float rotation_angle = 0.0f);
     void setTexture(const glm::vec3& color);
     glm::vec3 sampleColor(const glm::vec3& direction) const;
-    glm::vec3 envLight;
 
-    Texture* getTexture() {return &texture; }
+    Texture* getTexture() { return &texture; }
+    glm::vec3& getEnvLight() { return envLight; }
     float getRotation() { return rotation_angle; }
 
 private:
     Texture texture;
+    glm::vec3 envLight;
 };
